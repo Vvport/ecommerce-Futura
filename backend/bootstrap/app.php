@@ -20,7 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
         then: function () {
             RateLimiter::for('api', fn (Request $r) => Limit::perMinute(600)->by($r->user()?->id ?: $r->ip()));
             RateLimiter::for('agent', fn (Request $r) => Limit::perMinute(30)->by(hash('sha256', (string) $r->bearerToken())));
-            RateLimiter::for('public-status', fn (Request $r) => Limit::perMinute(30)->by($r->ip()));
+            RateLimiter::for('integration', fn (Request $r) => Limit::perMinute(300)->by($r->ip()));
             // limite de tentativas de login (força bruta)
             RateLimiter::for('login', fn (Request $r) => Limit::perMinutes(15, 10)->by($r->ip())->response(
                 fn () => response()->json(['error' => 'Muitas tentativas. Aguarde 15 minutos.'], 429),

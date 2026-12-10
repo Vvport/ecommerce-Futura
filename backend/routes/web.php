@@ -3,12 +3,13 @@
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AgentController;
 use App\Http\Controllers\AuthController;
+use App\ClientPanel\ClientPanel;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\IncidentController;
+use App\Http\Controllers\IntegrationController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ServerController;
-use App\Http\Controllers\StatusPageController;
 use App\Http\Controllers\StoreController;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -24,8 +25,8 @@ Route::prefix('api')->middleware('throttle:api')->group(function () {
     Route::post('agent/report', [AgentController::class, 'report'])->middleware('throttle:agent');
     Route::get('agent/script', [AgentController::class, 'script']);
 
-    // Painel de status do cliente (público, link secreto, só leitura)
-    Route::get('public/status/{token}', [StatusPageController::class, 'show'])->middleware('throttle:public-status');
+    // E-commerce: painel do cliente para mostrar no admin da loja (chave ECOMMERCE_API_TOKEN)
+    Route::get('integration/client-panel', [IntegrationController::class, 'clientPanel'])->middleware('throttle:integration');
 
     Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
     Route::post('auth/logout', [AuthController::class, 'logout']);
@@ -40,6 +41,8 @@ Route::prefix('api')->middleware('throttle:api')->group(function () {
 
         Route::get('clients', [ClientController::class, 'index']);
         Route::get('clients/{id}', [ClientController::class, 'show'])->whereNumber('id');
+        // prévia do painel que o cliente vê no admin do e-commerce
+        Route::get('clients/{id}/panel', fn (int $id) => ClientPanel::build($id) ?? abort(404, 'Cliente não encontrado'))->whereNumber('id');
 
         Route::get('stores', [StoreController::class, 'index']);
         Route::get('stores/{id}', [StoreController::class, 'show'])->whereNumber('id');
@@ -72,8 +75,6 @@ Route::prefix('api')->middleware('throttle:api')->group(function () {
         Route::middleware('role:admin')->group(function () {
             Route::patch('clients/{id}', [ClientController::class, 'update'])->whereNumber('id');
             Route::post('clients/sync', [ClientController::class, 'sync']);
-            Route::post('clients/{id}/status-link', [StatusPageController::class, 'generate'])->whereNumber('id');
-            Route::delete('clients/{id}/status-link', [StatusPageController::class, 'disable'])->whereNumber('id');
             Route::post('stores', [StoreController::class, 'store']);
             Route::patch('stores/{id}', [StoreController::class, 'update'])->whereNumber('id');
             Route::delete('stores/{id}', [StoreController::class, 'destroy'])->whereNumber('id');

@@ -33,7 +33,6 @@ class ClientController
 
         return [
             ...(array) $client,
-            'status_url' => StatusPageController::url($client->status_token),
             'stores' => DB::select('SELECT id, name, url, status, status_reason, last_check_at, last_response_ms, interval_minutes, active, ssl_valid_to, domain_expires_at FROM stores WHERE client_id=? ORDER BY name', [$id]),
             'stats30d' => Stats::stores(now()->subDays(30)->toIso8601String(), now()->toIso8601String(), $id),
             'incidents' => DB::select('SELECT i.*, s.name AS store_name FROM incidents i JOIN stores s ON s.id=i.store_id WHERE i.client_id=? ORDER BY i.started_at DESC LIMIT 20', [$id]),

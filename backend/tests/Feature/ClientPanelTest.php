@@ -9,15 +9,18 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
-class StatusPageTest extends TestCase
+class ClientPanelTest extends TestCase
 {
     use RefreshDatabase;
+
+    private const KEY = 'chave-de-teste-do-ecommerce';
 
     private int $clientId;
 
     protected function setUp(): void
     {
         parent::setUp();
+        config(['monitorly.ecommerce_api_token' => self::KEY]);
         $this->clientId = DB::table('clients')->insertGetId(['external_id' => 'CLI-1', 'name' => 'Loja Teste', 'email' => 'segredo@cliente.com']);
         DB::table('stores')->insert([
             'client_id' => $this->clientId, 'external_id' => 'LOJ-1', 'name' => 'Loja principal', 'url' => 'https://www.loja.com.br',
@@ -31,24 +34,14 @@ class StatusPageTest extends TestCase
         ]);
     }
 
-    private function admin(string $role = 'admin'): User
+    private function panel(string $query, ?string $key = self::KEY)
     {
-        return User::firstOrCreate(['email' => "$role@teste.com"], ['name' => 'A', 'password' => 'senha12345', 'role' => $role]);
+        return $this->withHeaders($key ? ['Authorization' => "Bearer $key"] : [])->getJson("/api/integration/client-panel?$query");
     }
 
-    private function link(): string
+    public function test_ecommerce_busca_painel_com_dominio_ssl_e_replicacao_sem_dados_internos(): void
     {
-        $this->actingAs($this->admin());
-        $url = $this->postJson("/api/clients/{$this->clientId}/status-link")->assertOk()->json('url');
-        $this->app['auth']->forgetGuards();
-
-        return substr($url, strrpos($url, '/') + 1);
-    }
-
-    public function test_painel_publico_mostra_dominio_ssl_e_replicacao_sem_dados_internos(): void
-    {
-        $token = $this->link();
-        $r = $this->getJson("/api/public/status/$token")->assertOk()->assertHeader('X-Robots-Tag');
+        $r = $this->panel('client=CLI-1')->assertOk();
         $r->assertJsonPath('client', 'Loja Teste');
         $r->assertJsonPath('stores.0.name', 'Loja principal');
         $r->assertJsonPath('stores.0.ssl.state', 'expiring');
@@ -60,33 +53,30 @@ class StatusPageTest extends TestCase
         $this->assertContains($r->json('stores.0.replication.receive.status'), Replication::STATUSES);
 
         $body = $r->getContent();
-        foreach (['segredo@cliente.com', 'Emissor interno', 'não confiável', 'CLI-1', 'LOJ-1', '"id"'] as $interno) {
+        foreach (['segredo@cliente.com', 'Emissor interno', 'não confiável', '"id"'] as $interno) {
             $this->assertStringNotContainsString($interno, $body);
         }
+
+        // também pela loja
+        $this->panel('store=LOJ-2')->assertOk()->assertJsonPath('client', 'Loja Teste');
     }
 
-    public function test_link_errado_desligado_ou_trocado_nao_abre(): void
+    public function test_sem_chave_ou_chave_errada_nao_entra(): void
     {
-        $this->getJson('/api/public/status/'.str_repeat('a', 40))->assertNotFound();
-        $this->getJson('/api/public/status/curto')->assertNotFound();
+        $this->panel('client=CLI-1', null)->assertStatus(401);
+        $this->panel('client=CLI-1', 'errada')->assertStatus(401);
+        $this->panel('client=NAO-EXISTE')->assertNotFound();
+        $this->panel('')->assertStatus(422);
 
-        $old = $this->link();
-        $new = $this->link();
-        $this->getJson("/api/public/status/$old")->assertNotFound();
-        $this->getJson("/api/public/status/$new")->assertOk();
-
-        $this->actingAs(User::where('role', 'admin')->first());
-        $this->deleteJson("/api/clients/{$this->clientId}/status-link")->assertOk();
-        $this->getJson("/api/public/status/$new")->assertNotFound();
-        $this->assertDatabaseHas('audit_log', ['action' => 'desligou_link_painel_cliente']);
+        config(['monitorly.ecommerce_api_token' => '']);
+        $this->panel('client=CLI-1', '')->assertStatus(503);
     }
 
-    public function test_suporte_ve_o_link_mas_so_admin_gera(): void
+    public function test_equipe_ve_a_previa_do_painel(): void
     {
-        $this->link();
-        $this->actingAs($this->admin('support'));
-        $this->postJson("/api/clients/{$this->clientId}/status-link")->assertStatus(403);
-        $this->assertStringContainsString('/status/', $this->getJson("/api/clients/{$this->clientId}")->json('status_url'));
+        $this->getJson("/api/clients/{$this->clientId}/panel")->assertStatus(401);
+        $this->actingAs(User::create(['name' => 'S', 'email' => 's@teste.com', 'password' => 'senha12345', 'role' => 'support']));
+        $this->getJson("/api/clients/{$this->clientId}/panel")->assertOk()->assertJsonPath('stores.0.domain.state', 'ok');
     }
 
     public function test_replicacao_por_http_e_status_pelo_tempo(): void

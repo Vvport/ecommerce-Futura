@@ -28,8 +28,8 @@ Feito na mesma linha do e-commerce da empresa: **PHP (Laravel)** no servidor e *
 - **Servidor principal (ataques)**: um agente pequeno instalado no servidor do e-commerce lê os acessos do Nginx/Apache a cada minuto e avisa de **DDoS**, **IP acessando demais**, **força bruta no login**, **varredura procurando falhas** (.env, wp-login, SQL injection), **muitos erros 5xx**, **SYN flood**, **CPU/memória/disco no limite** e **servidor sem sinal**.
   Tela **Servidores** com gráfico de acessos, IPs que mais acessam e histórico. Veja [Servidor principal](#servidor-principal-ataques).
 
-- **Painel do cliente**: um link secreto por cliente, **sem login**, onde o próprio cliente vê o vencimento do **domínio**, a validade do **certificado SSL** e o status da **replicação** com o ERP (**Envio** e **Recebimento** separados).
-  Só leitura e sem dados internos (IPs, incidentes, logs). O link é gerado e copiado na página do cliente. Veja [Painel do cliente](#painel-do-cliente).
+- **Painel do cliente**: tela simples que aparece **dentro do admin do e-commerce** do cliente, com o vencimento do **domínio**, a validade do **certificado SSL** e o status da **replicação** com o ERP (**Envio** e **Recebimento** separados).
+  O cliente não recebe link do Monitorly. Sem dados internos (IPs, incidentes, logs). A equipe vê a mesma tela na página do cliente. Veja [Painel do cliente](#painel-do-cliente).
 
 ### Como ele decide o status
 
@@ -167,14 +167,9 @@ Cada alerta vai por e-mail e Discord **uma vez** quando começa, e fecha sozinho
 
 ## Painel do cliente
 
-Página simples para o **cliente** acompanhar a loja dele, sem precisar de login.
-
-**Como mandar para o cliente:** abra **Clientes → (cliente) → Painel do cliente → Gerar link do cliente**. O link já é copiado; é só colar no e-mail ou WhatsApp.
-Quem é do suporte vê e copia o link; só administrador gera um link novo ou desliga.
-
-- **Gerar link novo** desliga o antigo na hora (use se o link vazar). **Desligar** tira o painel do ar para esse cliente.
-- O link tem um código de 40 letras e números, impossível de adivinhar. A página não aparece no Google.
-- Aparece também quando foi o último acesso do cliente.
+Tela simples que o **cliente** vê **dentro do admin do e-commerce** (ele não recebe link do Monitorly).
+O Monitorly entrega os dados por uma API com chave (`ECOMMERCE_API_TOKEN`) e o e-commerce mostra.
+**Como ligar no e-commerce:** [integracao-ecommerce/README.md](integracao-ecommerce/README.md) (tem exemplo em PHP e o componente Vue pronto para copiar).
 
 **O que o cliente vê**, para cada loja:
 
@@ -186,7 +181,7 @@ Quem é do suporte vê e copia o link; só administrador gera um link novo ou de
 | Replicação · Recebimento | Do ERP para a loja: o mesmo |
 
 Domínio e SSL vêm das verificações que o Monitorly já faz. **Não** mostra IPs, incidentes, logs, mensagens de erro, e-mail do cliente nem nada do painel interno.
-A página atualiza sozinha a cada minuto.
+No Monitorly, em **Clientes → (cliente)**, o card **Painel do cliente** mostra exatamente o que o cliente está vendo.
 
 ### Ligar a replicação de verdade
 
@@ -310,6 +305,7 @@ backend/                       Laravel
   app/Servers/ServerWatch.php  regras de ataque do servidor principal (DDoS, força bruta, varredura...)
   resources/agent/             agente que roda no servidor do e-commerce
   app/Clients/ClientSource.php PONTO DE INTEGRAÇÃO com o sistema interno
+  app/ClientPanel/             dados do painel do cliente (API para o e-commerce em Http/Controllers/IntegrationController.php)
   app/Replication/             status da replicação (e-commerce <-> ERP) para o painel do cliente; PONTO DE INTEGRAÇÃO em ReplicationSource.php
   app/Http/Controllers/        API do painel
   resources/views/             modelo do e-mail de alerta e do relatório PDF

@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { Pencil } from 'lucide-vue-next'
 import Card from '../components/Card.vue'
+import ClientPanel from '../components/ClientPanel.vue'
 import Empty from '../components/Empty.vue'
 import IncidentBadge from '../components/IncidentBadge.vue'
 import KV from '../components/KV.vue'
@@ -11,7 +12,6 @@ import ReportButton from '../components/ReportButton.vue'
 import SeverityBadge from '../components/SeverityBadge.vue'
 import Spinner from '../components/Spinner.vue'
 import StatusBadge from '../components/StatusBadge.vue'
-import StatusLinkCard from '../components/StatusLinkCard.vue'
 import { api, type Incident, type Store, type StoreStats } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { ERROR_LABELS, fmtDateTime, fmtDuration, fmtMs, fmtPct, timeAgo } from '../lib/format'
@@ -20,13 +20,13 @@ import { usePoll } from '../lib/usePoll'
 interface ClientDetail {
   id: number; external_id: string; internal_code: string | null; name: string; email: string | null; phone: string | null
   status: string; notes: string | null; synced_at: string | null
-  status_url: string | null; status_viewed_at: string | null
   stores: Store[]; stats30d: StoreStats[]; incidents: Incident[]
 }
 
 const id = Number(useRoute().params.id)
 const { isAdmin } = useAuth()
 const { data, reload } = usePoll(() => api.get<ClientDetail>(`/clients/${id}`), 15000)
+const { data: panel } = usePoll(() => api.get<Record<string, unknown>>(`/clients/${id}/panel`), 60000)
 const editing = ref(false)
 const notes = ref('')
 const stat = (sid: number) => data.value?.stats30d.find((s) => s.store_id === sid)
@@ -46,7 +46,6 @@ async function save() {
       <template #actions><ReportButton :client-id="id" label="Relatório PDF (30 dias)" /></template>
     </PageHeader>
     <div class="grid gap-6 xl:grid-cols-3">
-      <div class="space-y-6">
       <Card title="Dados do cliente" body-class="divide-y divide-line px-4 py-1">
         <KV label="Empresa">{{ data.name }}</KV>
         <KV label="E-mail">{{ data.email ?? '—' }}</KV>
@@ -67,8 +66,6 @@ async function save() {
           <p v-else class="text-sm whitespace-pre-line text-slate-300">{{ data.notes || '—' }}</p>
         </div>
       </Card>
-      <StatusLinkCard :client-id="id" :url="data.status_url" :viewed-at="data.status_viewed_at" @changed="reload" />
-      </div>
 
       <Card class="xl:col-span-2" title="Lojas e monitoramento (últimos 30 dias)" body-class="overflow-x-auto">
         <Empty v-if="!data.stores.length">Nenhuma loja vinculada.</Empty>
@@ -87,6 +84,11 @@ async function save() {
         </table>
       </Card>
     </div>
+
+    <Card class="mt-6" title="Painel do cliente (como aparece no admin do e-commerce)">
+      <ClientPanel v-if="panel" :data="panel" :show-client="false" />
+      <Spinner v-else />
+    </Card>
 
     <Card class="mt-6" title="Incidentes recentes" body-class="">
       <Empty v-if="!data.incidents.length">Nenhum incidente.</Empty>

@@ -26,6 +26,10 @@ return [
     'pagespeed_time' => env('PAGESPEED_TIME', '04:00'),          // horário da análise diária (fuso do servidor)
     'pagespeed_retention_days' => (int) env('PAGESPEED_RETENTION_DAYS', 365),
 
+    // Chave que o e-commerce usa para buscar o painel do cliente (vazio = integração desligada)
+    // Gerar: openssl rand -hex 32
+    'ecommerce_api_token' => env('ECOMMERCE_API_TOKEN'),
+
     // Replicação (e-commerce <-> ERP), mostrada no painel do cliente.
     // "mock" (dados fictícios) ou "http" (URL da replicação). Veja o README.
     'replication_source' => env('REPLICATION_SOURCE', 'mock'),
