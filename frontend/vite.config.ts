@@ -1,11 +1,12 @@
 import tailwindcss from '@tailwindcss/vite'
-import react from '@vitejs/plugin-react'
+import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [vue(), tailwindcss()],
   server: {
     port: 5173,
-    proxy: { '/api': 'http://localhost:4000' },
+    // em desenvolvimento a API Laravel roda em `php artisan serve` (porta 8000)
+    proxy: { '/api': 'http://127.0.0.1:8000' },
   },
 })

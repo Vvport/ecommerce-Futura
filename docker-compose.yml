@@ -1,4 +1,29 @@
 # Monitorly - sobe tudo com: docker compose up -d --build
+x-backend: &backend
+  build: ./backend
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    APP_NAME: Monitorly
+    APP_ENV: production
+    APP_DEBUG: "false"
+    APP_URL: ${PUBLIC_URL:-http://localhost:8080}
+    APP_LOCALE: pt_BR
+    LOG_CHANNEL: stderr
+    DB_CONNECTION: pgsql
+    DB_HOST: db
+    DB_PORT: "5432"
+    DB_DATABASE: monitorly
+    DB_USERNAME: monitorly
+    SESSION_DRIVER: database
+    SESSION_LIFETIME: "720"
+    SESSION_ENCRYPT: "true"
+    SESSION_SAME_SITE: strict
+    CACHE_STORE: database
+    QUEUE_CONNECTION: database
+  depends_on:
+    db: { condition: service_healthy }
+
 services:
   db:
     image: postgres:16-alpine
@@ -14,28 +39,24 @@ services:
       interval: 5s
       retries: 10
 
-  # API do painel
+  # API do painel (Laravel + php-fpm)
   api:
-    build: ./backend
-    restart: unless-stopped
-    env_file: .env
-    environment:
-      DATABASE_URL: postgres://monitorly:${DB_PASSWORD}@db:5432/monitorly
-    depends_on:
-      db: { condition: service_healthy }
+    <<: *backend
+    command: ["api"]
 
-  # Worker: faz as verificações e manda os alertas, mesmo com o painel fechado
+  # Workers: fazem as verificações dos sites (fila no próprio PostgreSQL)
   worker:
-    build: ./backend
-    command: ["node", "dist/worker.js"]
-    restart: unless-stopped
-    env_file: .env
-    environment:
-      DATABASE_URL: postgres://monitorly:${DB_PASSWORD}@db:5432/monitorly
-    depends_on:
-      db: { condition: service_healthy }
+    <<: *backend
+    command: ["worker"]
+    deploy:
+      replicas: ${WORKER_REPLICAS:-2}
 
-  # Painel (site) + proxy para a API
+  # Agendador: coloca as lojas na fila, envia alertas, sincroniza clientes e limpa dados antigos
+  scheduler:
+    <<: *backend
+    command: ["scheduler"]
+
+  # Painel (site) + encaminha /api para o Laravel
   web:
     build: ./frontend
     restart: unless-stopped

@@ -1,35 +1,26 @@
-export class ApiError extends Error {
-  status: number
-  constructor(status: number, message: string) {
-    super(message)
-    this.status = status
-  }
-}
+import axios, { AxiosError } from 'axios'
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`/api${path}`, {
-    method,
-    credentials: 'same-origin',
-    headers: body !== undefined ? { 'content-type': 'application/json' } : undefined,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  })
-  if (res.status === 401 && !path.startsWith('/auth/')) {
-    window.dispatchEvent(new Event('monitorly:logout'))
-  }
-  const data = res.headers.get('content-type')?.includes('json') ? await res.json() : null
-  if (!res.ok) {
-    const msg = data?.error ?? `Erro ${res.status}`
-    throw new ApiError(res.status, data?.details ? `${msg}: ${data.details.join('; ')}` : msg)
-  }
-  return data as T
-}
+// O Laravel protege contra CSRF com o cookie XSRF-TOKEN; o axios envia o cabeçalho sozinho.
+const http = axios.create({ baseURL: '/api', withCredentials: true, withXSRFToken: true, headers: { Accept: 'application/json' } })
+
+http.interceptors.response.use(
+  (r) => r,
+  (err: AxiosError<{ error?: string; details?: string[] }>) => {
+    const status = err.response?.status ?? 0
+    if (status === 401 && !err.config?.url?.startsWith('/auth/')) window.dispatchEvent(new Event('monitorly:logout'))
+    const d = err.response?.data
+    const msg = d?.error ? (d.details?.length ? `${d.error}: ${d.details.join(' ')}` : d.error) : status ? `Erro ${status}` : 'Sem conexão com o servidor'
+    return Promise.reject(new Error(msg))
+  },
+)
 
 export const api = {
-  get: <T,>(p: string) => request<T>('GET', p),
-  post: <T,>(p: string, b: unknown = {}) => request<T>('POST', p, b),
-  put: <T,>(p: string, b: unknown) => request<T>('PUT', p, b),
-  patch: <T,>(p: string, b: unknown) => request<T>('PATCH', p, b),
-  del: <T,>(p: string) => request<T>('DELETE', p),
+  get: <T>(p: string) => http.get<T>(p).then((r) => r.data),
+  post: <T>(p: string, b: unknown = {}) => http.post<T>(p, b).then((r) => r.data),
+  put: <T>(p: string, b: unknown) => http.put<T>(p, b).then((r) => r.data),
+  patch: <T>(p: string, b: unknown) => http.patch<T>(p, b).then((r) => r.data),
+  del: <T>(p: string) => http.delete<T>(p).then((r) => r.data),
+  blob: (p: string) => http.get<Blob>(p, { responseType: 'blob' }),
 }
 
 export function qs(params: Record<string, string | number | undefined | null | boolean>) {
@@ -51,7 +42,7 @@ export interface Store {
   status_changed_at: string | null; source: 'sync' | 'manual'
   ssl_valid_from: string | null; ssl_valid_to: string | null; ssl_issuer: string | null; ssl_subject: string | null; ssl_error: string | null; ssl_checked_at: string | null
   domain_name: string | null; domain_expires_at: string | null; domain_registrar: string | null; domain_status: string | null; domain_checked_at: string | null
-  client_id: number; client_name: string; uptime_24h: number | null
+  client_id: number; client_name: string; uptime_24h: number | string | null
 }
 
 export interface Incident {
@@ -68,7 +59,7 @@ export interface Check {
   error_type: string | null; error_message: string | null; final_url: string | null; attempts: number
 }
 
-export interface SeriesPoint { time: string; uptime: number | null; avg_ms: number | null; max_ms: number | null; offline: number; unstable: number; total: number }
+export interface SeriesPoint { time: string; uptime: number | string | null; avg_ms: number | null; max_ms: number | null; offline: number; unstable: number; total: number }
 
 export interface EventItem { id: number; type: string; level: 'info' | 'success' | 'warning' | 'critical'; message: string; created_at: string; store_id: number | null; store_name: string | null; client_name: string | null }
 
@@ -80,6 +71,6 @@ export interface Client {
 
 export interface StoreStats {
   store_id: number; store_name: string; url: string; client_id: number; client_name: string; status: Status
-  total_checks: number; offline_checks: number; unstable_checks: number; uptime_pct: number | null
+  total_checks: number; offline_checks: number; unstable_checks: number; uptime_pct: number | string | null
   avg_ms: number | null; max_ms: number | null; incidents: number; downtime_seconds: number
 }

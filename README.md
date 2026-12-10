@@ -3,7 +3,9 @@
 Painel interno da **Futura Sistemas** para monitorar as lojas virtuais e os servidores dos clientes.
 Verifica cada loja de tempos em tempos, abre incidentes sozinho quando algo cai e avisa a equipe por e-mail e Discord.
 
-> **Status:** primeira versão (MVP). Os clientes ainda são **fictícios** (arquivo `backend/seed/clients.json`)
+Feito na mesma linha do e-commerce da empresa: **PHP (Laravel)** no servidor e **Vue** no painel, com **PostgreSQL**.
+
+> **Status:** primeira versão (MVP). Os clientes ainda são **fictícios** (arquivo `backend/database/seed/clients.json`)
 > até a integração com o sistema interno ser definida. Veja [Ligar no sistema interno](#ligar-no-sistema-interno).
 
 ## O que já faz
@@ -28,6 +30,15 @@ Verifica cada loja de tempos em tempos, abre incidentes sozinho quando algo cai 
 
 Cada verificação fica salva (logs) e aparece na página da loja.
 
+## Por que Laravel e Vue
+
+- **Vue** é o mesmo que o e-commerce já usa no navegador, então quem mexe na loja já sabe mexer no painel.
+- **Laravel** é o framework PHP mais usado. Ele já traz pronto o que o Monitorly precisa: login, permissões, fila de tarefas,
+  agendador (rodar coisas a cada X minutos), envio de e-mail e migrações do banco. Assim tem menos código feito na mão
+  e qualquer programador PHP entende a estrutura.
+- O **Twig** do e-commerce não entra aqui porque o painel é todo em Vue (as telas são montadas no navegador).
+  No servidor só existem dois modelos de texto (e-mail de alerta e PDF), feitos em Blade, o "Twig do Laravel".
+
 ## Colocar no servidor da empresa
 
 Precisa só de **Docker** com **Docker Compose** no servidor.
@@ -36,42 +47,53 @@ Precisa só de **Docker** com **Docker Compose** no servidor.
 git clone https://github.com/Vvport/ecommerce-Futura.git monitorly
 cd monitorly
 cp .env.example .env
-nano .env          # preencha DB_PASSWORD, JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD e PUBLIC_URL
+nano .env          # preencha DB_PASSWORD, APP_KEY, ADMIN_EMAIL, ADMIN_PASSWORD e PUBLIC_URL
 docker compose up -d --build
 ```
 
 Pronto. Abra `http://IP-DO-SERVIDOR:8080` e entre com o `ADMIN_EMAIL` e `ADMIN_PASSWORD` do `.env`.
 No primeiro acesso o sistema pede para trocar a senha.
 
-Para gerar o `JWT_SECRET`: `openssl rand -hex 32`
+Para gerar o `APP_KEY`: `echo "base64:$(openssl rand -base64 32)"` e cole o resultado no `.env`.
 
 ### Comandos úteis
 
 ```bash
 docker compose ps                 # ver se está tudo rodando
 docker compose logs -f worker     # ver as verificações acontecendo
+docker compose logs -f scheduler  # ver o agendador (fila, alertas, sincronização)
 docker compose logs -f api        # ver erros da API
 git pull && docker compose up -d --build   # atualizar para uma versão nova
 docker compose exec db pg_dump -U monitorly monitorly > backup.sql   # backup do banco
 ```
 
-São 4 serviços: `db` (PostgreSQL), `api` (painel), `worker` (verificações e alertas) e `web` (site + proxy).
+São 5 serviços:
+
+| Serviço | O que faz |
+| --- | --- |
+| `db` | PostgreSQL (dados e também a fila de verificações) |
+| `api` | Laravel com php-fpm (a API do painel) |
+| `worker` | faz as verificações dos sites (2 por padrão, mude em `WORKER_REPLICAS`) |
+| `scheduler` | a cada poucos segundos coloca na fila as lojas que precisam ser verificadas, envia os alertas, sincroniza os clientes e apaga dados antigos |
+| `web` | nginx: mostra o painel (Vue) e encaminha `/api` para o Laravel |
+
+Na primeira subida ele cria as tabelas, o primeiro administrador e carrega os clientes sozinho.
 
 ### HTTPS
 
-O painel sobe em HTTP na porta 8080. Para usar com domínio e HTTPS, coloque na frente o proxy que a empresa já usa (Nginx, Caddy, Traefik, Cloudflare) apontando para essa porta, e mude `COOKIE_SECURE=true` e `PUBLIC_URL=https://...` no `.env`.
+O painel sobe em HTTP na porta 8080. Para usar com domínio e HTTPS, coloque na frente o proxy que a empresa já usa (Nginx, Caddy, Traefik, Cloudflare) apontando para essa porta, e mude `SESSION_SECURE_COOKIE=true` e `PUBLIC_URL=https://...` no `.env`.
 
 ### Alertas
 
 - **Discord**: no canal do suporte, *Configurações do canal → Integrações → Webhooks → Novo webhook → Copiar URL*. Cole em `DISCORD_WEBHOOK_URL`.
-- **E-mail**: preencha `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` e `SMTP_FROM`.
+- **E-mail**: preencha `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` e `MAIL_FROM_ADDRESS` (porta 465 usa `MAIL_SCHEME=smtps`).
 
 Depois de mudar o `.env`, rode `docker compose up -d`. Em **Configurações** tem um botão para mandar mensagem de teste.
 Quem recebe cada tipo de alerta por e-mail é escolhido em **Funcionários**.
 
 ## Ligar no sistema interno
 
-Toda a parte de clientes passa por um único arquivo: `backend/src/clients/source.ts`.
+Toda a parte de clientes passa por um único ponto: `backend/app/Clients/ClientSource.php`.
 O resto do sistema não precisa mudar. Duas opções:
 
 **1. O sistema interno expõe uma URL (API) que devolve os clientes em JSON** (mais simples).
@@ -84,7 +106,7 @@ CLIENT_SOURCE_TOKEN=token-se-precisar
 DEMO_HISTORY=false
 ```
 
-O JSON esperado (mesmo formato do arquivo `backend/seed/clients.json`):
+O JSON esperado (mesmo formato do arquivo `backend/database/seed/clients.json`):
 
 ```json
 [
@@ -103,7 +125,7 @@ O JSON esperado (mesmo formato do arquivo `backend/seed/clients.json`):
 ]
 ```
 
-**2. Ler direto de outro banco ou outro formato**: criar uma classe nova em `source.ts` que implemente `ClientSource` (uma função `fetchClients()` que devolve a lista acima).
+**2. Ler direto de outro banco ou outro formato**: criar uma classe nova em `backend/app/Clients/` que implemente `ClientSource` (uma função `fetchClients()` que devolve a lista acima) e escolher ela em `ClientSync::source()`. Se for ler do banco do e-commerce, dá para usar uma segunda conexão do Laravel em `config/database.php`.
 
 A sincronização roda sozinha a cada `CLIENT_SYNC_MINUTES` (padrão 30) e também pelo botão **Sincronizar agora** em Clientes.
 Observações internas e configurações de monitoramento feitas no painel não são apagadas pela sincronização.
@@ -112,7 +134,7 @@ Observações internas e configurações de monitoramento feitas no painel não 
 
 ## Segurança
 
-- Senhas com bcrypt, sessão em cookie `httpOnly` + `SameSite=strict`, limite de tentativas de login.
+- Senhas com bcrypt, sessão do Laravel em cookie `httpOnly` + `SameSite=strict` (criptografada), proteção CSRF, limite de tentativas de login.
 - Permissões por perfil checadas na API (não só na tela).
 - **Proteção contra SSRF**: o monitor só acessa endereços públicos. Bloqueia `localhost`, redes internas (10.x, 192.168.x, 172.16–31.x), 169.254.x e outros; só portas 80, 443, 8080 e 8443; cada redirecionamento é checado de novo e o IP validado é o mesmo usado na conexão (evita DNS rebinding).
 - Limite de requisições na API, validação de todos os dados recebidos, cabeçalhos de segurança.
@@ -123,16 +145,20 @@ Observações internas e configurações de monitoramento feitas no painel não 
 
 ## Desenvolvimento
 
-Precisa de Node 20+ e PostgreSQL.
+Precisa de PHP 8.3 (com `pdo_pgsql`), Composer, Node 20+ e PostgreSQL.
 
 ```bash
 # banco (exemplo com Docker)
 docker run -d --name monitorly-db -e POSTGRES_USER=monitorly -e POSTGRES_PASSWORD=monitorly -e POSTGRES_DB=monitorly -p 5432:5432 postgres:16-alpine
 
-cd backend && npm install
-DEMO_HISTORY=true npm run dev        # API em http://localhost:4000
-npm run dev:worker                   # em outro terminal: verificações
-npm test                             # testes
+cd backend
+composer install
+cp .env.example .env && php artisan key:generate
+php artisan monitorly:setup          # cria tabelas, admin, clientes fictícios e histórico de demonstração
+php artisan serve --port=8000        # API em http://localhost:8000
+php artisan queue:work               # em outro terminal: faz as verificações
+php artisan schedule:work            # em outro terminal: agendador
+php artisan test                     # testes (usa o banco monitorly_test)
 
 cd ../frontend && npm install && npm run dev   # painel em http://localhost:5173
 ```
@@ -142,17 +168,22 @@ Login local padrão: `admin@futurasistemas.com.br` / `admin123` (troque no prime
 ### Estrutura
 
 ```
-backend/
-  src/server.ts          API (Express)
-  src/worker.ts          worker: fila de verificações no PostgreSQL, alertas, sincronização
-  src/monitor/           verificação HTTP, SSL, domínio, regras de status, proteção SSRF
-  src/notify/            fila e envio de alertas (e-mail e Discord)
-  src/clients/source.ts  PONTO DE INTEGRAÇÃO com o sistema interno
-  src/reports/pdf.ts     relatório PDF
-  src/db/migrations/     estrutura do banco
-  seed/clients.json      clientes fictícios
-frontend/                painel (React + TypeScript + Tailwind)
-docker-compose.yml       sobe tudo no servidor
+backend/                       Laravel
+  app/Monitor/                 verificação HTTP, SSL, domínio, regras de status, proteção SSRF
+  app/Jobs/CheckStore.php      tarefa da fila: verifica uma loja
+  app/Console/Commands/        agendador: enfileirar verificações, enviar alertas, sincronizar, limpar
+  app/Alerts/                  fila e envio de alertas (e-mail e Discord)
+  app/Clients/ClientSource.php PONTO DE INTEGRAÇÃO com o sistema interno
+  app/Http/Controllers/        API do painel
+  resources/views/             modelo do e-mail de alerta e do relatório PDF
+  database/migrations/         estrutura do banco
+  database/seed/clients.json   clientes fictícios
+  routes/web.php               rotas da API (/api/...)
+  routes/console.php           o que roda sozinho e de quanto em quanto tempo
+frontend/                      painel (Vue 3 + TypeScript + Tailwind)
+  src/pages/                   uma tela por arquivo
+  src/components/              peças reaproveitadas (gráficos, selos de status...)
+docker-compose.yml             sobe tudo no servidor
 ```
 
 ### Lojas de demonstração
