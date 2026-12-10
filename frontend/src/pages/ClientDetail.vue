@@ -11,6 +11,7 @@ import ReportButton from '../components/ReportButton.vue'
 import SeverityBadge from '../components/SeverityBadge.vue'
 import Spinner from '../components/Spinner.vue'
 import StatusBadge from '../components/StatusBadge.vue'
+import StatusLinkCard from '../components/StatusLinkCard.vue'
 import { api, type Incident, type Store, type StoreStats } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { ERROR_LABELS, fmtDateTime, fmtDuration, fmtMs, fmtPct, timeAgo } from '../lib/format'
@@ -19,6 +20,7 @@ import { usePoll } from '../lib/usePoll'
 interface ClientDetail {
   id: number; external_id: string; internal_code: string | null; name: string; email: string | null; phone: string | null
   status: string; notes: string | null; synced_at: string | null
+  status_url: string | null; status_viewed_at: string | null
   stores: Store[]; stats30d: StoreStats[]; incidents: Incident[]
 }
 
@@ -44,6 +46,7 @@ async function save() {
       <template #actions><ReportButton :client-id="id" label="Relatório PDF (30 dias)" /></template>
     </PageHeader>
     <div class="grid gap-6 xl:grid-cols-3">
+      <div class="space-y-6">
       <Card title="Dados do cliente" body-class="divide-y divide-line px-4 py-1">
         <KV label="Empresa">{{ data.name }}</KV>
         <KV label="E-mail">{{ data.email ?? '—' }}</KV>
@@ -64,6 +67,8 @@ async function save() {
           <p v-else class="text-sm whitespace-pre-line text-slate-300">{{ data.notes || '—' }}</p>
         </div>
       </Card>
+      <StatusLinkCard :client-id="id" :url="data.status_url" :viewed-at="data.status_viewed_at" @changed="reload" />
+      </div>
 
       <Card class="xl:col-span-2" title="Lojas e monitoramento (últimos 30 dias)" body-class="overflow-x-auto">
         <Empty v-if="!data.stores.length">Nenhuma loja vinculada.</Empty>

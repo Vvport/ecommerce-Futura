@@ -8,6 +8,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\IncidentController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ServerController;
+use App\Http\Controllers\StatusPageController;
 use App\Http\Controllers\StoreController;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -22,6 +23,9 @@ Route::prefix('api')->middleware('throttle:api')->group(function () {
     // Agente do servidor (autenticado pelo token, sem sessão)
     Route::post('agent/report', [AgentController::class, 'report'])->middleware('throttle:agent');
     Route::get('agent/script', [AgentController::class, 'script']);
+
+    // Painel de status do cliente (público, link secreto, só leitura)
+    Route::get('public/status/{token}', [StatusPageController::class, 'show'])->middleware('throttle:public-status');
 
     Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
     Route::post('auth/logout', [AuthController::class, 'logout']);
@@ -68,6 +72,8 @@ Route::prefix('api')->middleware('throttle:api')->group(function () {
         Route::middleware('role:admin')->group(function () {
             Route::patch('clients/{id}', [ClientController::class, 'update'])->whereNumber('id');
             Route::post('clients/sync', [ClientController::class, 'sync']);
+            Route::post('clients/{id}/status-link', [StatusPageController::class, 'generate'])->whereNumber('id');
+            Route::delete('clients/{id}/status-link', [StatusPageController::class, 'disable'])->whereNumber('id');
             Route::post('stores', [StoreController::class, 'store']);
             Route::patch('stores/{id}', [StoreController::class, 'update'])->whereNumber('id');
             Route::delete('stores/{id}', [StoreController::class, 'destroy'])->whereNumber('id');
