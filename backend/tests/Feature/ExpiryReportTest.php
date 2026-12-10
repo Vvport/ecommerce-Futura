@@ -42,7 +42,7 @@ class ExpiryReportTest extends TestCase
             DB::table('stores')->insert([
                 'client_id' => $cid, 'name' => "Loja $ext", 'url' => 'https://'.strtolower($ext).'.com.br',
                 'ssl_valid_to' => now()->addDays($d), 'ssl_issuer' => "Let's Encrypt",
-                'domain_expires_at' => $ext === 'CLI-B' ? now()->addDays(10) : now()->addDays(300),
+                'domain_expires_at' => now()->addDays(10), // domínio não entra no aviso
             ]);
         }
     }
@@ -86,9 +86,9 @@ class ExpiryReportTest extends TestCase
         $this->assertCount(1, $msg->getAttachments());
         $this->assertSame('application/pdf', $msg->getAttachments()[0]->getContentType());
 
-        // 3 SSL (A, B, C; D está longe) + 1 domínio (B)
+        // 3 SSL (A, B, C; D está longe). Domínio não entra.
+        $this->assertSame(3, DB::table('expiry_notices')->count());
         $this->assertSame(3, DB::table('expiry_notices')->where('kind', 'ssl')->count());
-        $this->assertSame(1, DB::table('expiry_notices')->where('kind', 'domain')->count());
 
         // no dia seguinte não tem marco novo: não manda nada
         Carbon::setTestNow(now()->addDay());
@@ -96,7 +96,7 @@ class ExpiryReportTest extends TestCase
         Http::assertSentCount(1);
         $this->assertCount(1, $this->emails());
 
-        // 6 dias depois: A cai de 19 para 14 dias (marco 15) e B vence -> manda de novo, uma vez
+        // 5 dias depois: A cai de 19 para 14 dias (marco 15) e B vence -> manda de novo, uma vez
         Carbon::setTestNow(now()->addDays(5));
         $this->artisan('monitorly:expiry-report')->assertSuccessful();
         Http::assertSentCount(2);
@@ -108,13 +108,16 @@ class ExpiryReportTest extends TestCase
         $report = new ExpiryReport;
         $data = $report->collect();
         $this->assertSame(['CLI-C', 'CLI-B', 'CLI-A'], array_map(fn ($r) => $r->client_external_id, $data['ssl']));
-        $this->assertSame(3, ExpiryReport::countNew(['ssl' => $data['ssl'], 'domain' => []]));
+        $this->assertSame(3, ExpiryReport::countNew($data));
+        $this->assertSame(['ssl'], array_keys($data));
 
-        $html = view('reports.expiry', ['ssl' => $data['ssl'], 'domain' => $data['domain'], 'generatedAt' => now(), 'milestones' => [30, 15, 7]])->render();
-        foreach (['CLI-A', 'CLI-B', 'CLI-C', 'VENCEU há 1 dia(s)', 'Domínios'] as $txt) {
+        $html = view('reports.expiry', ['ssl' => $data['ssl'], 'generatedAt' => now(), 'milestones' => [30, 15, 7]])->render();
+        foreach (['CLI-A', 'CLI-B', 'CLI-C', 'VENCEU há 1 dia(s)'] as $txt) {
             $this->assertStringContainsString($txt, $html);
         }
-        $this->assertStringNotContainsString('CLI-D', $html);
+        foreach (['CLI-D', 'Domínio', 'IDs dos clientes'] as $txt) {
+            $this->assertStringNotContainsString($txt, $html);
+        }
         $this->assertStringStartsWith('%PDF', $report->pdf($data));
     }
 

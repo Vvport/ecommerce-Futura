@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
 /**
- * Aviso de vencimento de SSL e domínio, só para a equipe (nunca para o cliente).
+ * Aviso de vencimento do certificado SSL, só para a equipe (nunca para o cliente).
  *
  * Os vencimentos costumam cair no mesmo dia, então em vez de um alerta por loja
  * manda UMA mensagem (um e-mail + uma mensagem no Discord) com um PDF anexo
@@ -48,19 +48,19 @@ class ExpiryReport
     }
 
     /**
-     * Monta a lista de tudo que vence dentro do maior marco (ou já venceu).
+     * Monta a lista de certificados que vencem dentro do maior marco (ou já venceram).
      *
-     * @return array{ssl: array, domain: array}
+     * @return array{ssl: array}
      */
     public function collect(): array
     {
         $max = max(self::milestones());
         $today = Carbon::now(self::TZ)->startOfDay();
-        $out = ['ssl' => [], 'domain' => []];
+        $out = ['ssl' => []];
 
-        foreach (['ssl' => 'ssl_valid_to', 'domain' => 'domain_expires_at'] as $kind => $col) {
+        foreach (['ssl' => 'ssl_valid_to'] as $kind => $col) {
             $rows = DB::select(<<<SQL
-                SELECT s.id AS store_id, s.name AS store_name, s.url, s.domain_name, s.ssl_issuer, s.ssl_error,
+                SELECT s.id AS store_id, s.name AS store_name, s.url, s.ssl_issuer, s.ssl_error,
                        s.$col AS expires_at, c.external_id AS client_external_id, c.name AS client_name
                 FROM stores s JOIN clients c ON c.id = s.client_id
                 WHERE s.active AND s.$col IS NOT NULL
@@ -100,14 +100,13 @@ class ExpiryReport
 
     public static function countNew(array $data): int
     {
-        return count(array_filter([...$data['ssl'], ...$data['domain']], fn ($r) => $r->is_new));
+        return count(array_filter($data['ssl'], fn ($r) => $r->is_new));
     }
 
     public function pdf(array $data): string
     {
         return Pdf::loadView('reports.expiry', [
             'ssl' => $data['ssl'],
-            'domain' => $data['domain'],
             'generatedAt' => Carbon::now(self::TZ),
             'milestones' => array_filter(self::milestones()),
         ])->setPaper('a4')->output();
@@ -116,7 +115,7 @@ class ExpiryReport
     public static function summary(array $data): string
     {
         $parts = [];
-        foreach (['ssl' => 'certificado(s) SSL', 'domain' => 'domínio(s)'] as $kind => $label) {
+        foreach (['ssl' => 'certificado(s) SSL'] as $kind => $label) {
             $list = $data[$kind];
             if (! $list) {
                 continue;
@@ -138,14 +137,14 @@ class ExpiryReport
     /**
      * Roda a verificação. Envia só se houver marco novo (ou $force).
      *
-     * @return array{sent: bool, new: int, ssl: int, domain: int, error: ?string}
+     * @return array{sent: bool, new: int, ssl: int, error: ?string}
      */
     public function run(bool $force = false, bool $dryRun = false): array
     {
         $data = $this->collect();
         $new = self::countNew($data);
-        $result = ['sent' => false, 'new' => $new, 'ssl' => count($data['ssl']), 'domain' => count($data['domain']), 'error' => null];
-        if ($dryRun || (! $new && ! $force) || (! $data['ssl'] && ! $data['domain'])) {
+        $result = ['sent' => false, 'new' => $new, 'ssl' => count($data['ssl']), 'error' => null];
+        if ($dryRun || (! $new && ! $force) || ! $data['ssl']) {
             return $result;
         }
 
@@ -160,7 +159,7 @@ class ExpiryReport
 
         $pdf = $this->pdf($data);
         $filename = 'vencimentos-ssl-'.Carbon::now(self::TZ)->format('Y-m-d').'.pdf';
-        $title = '🔒 Vencimentos de SSL e domínio: '.(count($data['ssl']) + count($data['domain'])).' loja(s)';
+        $title = '🔒 Certificados SSL vencendo: '.count($data['ssl']).' loja(s)';
         $text = self::summary($data)."\nLista completa com o ID de cada cliente no PDF anexo.";
 
         $errors = [];
@@ -183,7 +182,7 @@ class ExpiryReport
 
         $error = $errors ? mb_substr(implode(' | ', $errors), 0, 1000) : null;
         $reportId = DB::table('expiry_reports')->insertGetId([
-            'ssl_count' => count($data['ssl']), 'domain_count' => count($data['domain']),
+            'ssl_count' => count($data['ssl']),
             'email_done' => $emailDone, 'discord_done' => $discordDone, 'error' => $error,
         ]);
 
@@ -198,7 +197,7 @@ class ExpiryReport
             }
             DB::table('expiry_notices')->insertOrIgnore($rows);
             $result['sent'] = true;
-            Log::info('aviso de vencimento enviado', ['ssl' => count($data['ssl']), 'domain' => count($data['domain'])]);
+            Log::info('aviso de vencimento enviado', ['ssl' => count($data['ssl'])]);
         }
         if ($error) {
             Log::error('falha no aviso de vencimento', ['error' => $error]);

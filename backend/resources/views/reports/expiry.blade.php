@@ -2,16 +2,12 @@
   $fmt = fn ($d) => \Carbon\Carbon::parse($d)->format('d/m/Y');
   $left = fn ($d) => $d < 0 ? 'VENCEU há '.(-$d).' dia(s)' : ($d === 0 ? 'vence HOJE' : $d.' dia(s)');
   $cls = fn ($d) => $d < 0 ? 'expired' : ($d <= 7 ? 'poor' : ($d <= 15 ? 'average' : 'ok'));
-  $sections = [
-    ['title' => 'Certificados SSL', 'rows' => $ssl, 'kind' => 'ssl'],
-    ['title' => 'Domínios (registro)', 'rows' => $domain, 'kind' => 'domain'],
-  ];
 @endphp
 <!doctype html>
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Vencimentos de SSL e domínio</title>
+<title>Certificados SSL vencendo</title>
 <style>
   @page { margin: 0 0 30px 0; }
   body { font-family: DejaVu Sans, sans-serif; font-size: 9px; color: #1e293b; margin: 0; }
@@ -39,7 +35,7 @@
 <body>
 <div class="top"><h1>Monitorly</h1><div>Futura Sistemas · Aviso interno para suporte e programadores · não enviar ao cliente</div></div>
 <div class="wrap">
-  <h2>Vencimentos de SSL e domínio</h2>
+  <h2>Certificados SSL vencendo</h2>
   <div class="muted">
     Gerado em {{ $generatedAt->format('d/m/Y H:i') }} (horário de Brasília) ·
     Lista tudo que vence em até {{ max($milestones) }} dias ou já venceu ·
@@ -47,30 +43,22 @@
     "NOVO" = entrou num marco desde o último aviso
   </div>
 
-  @foreach ($sections as $sec)
-    @if ($sec['rows'] || $sec['kind'] === 'ssl')
-      <h3>{{ $sec['title'] }} ({{ count($sec['rows']) }})</h3>
-      <table class="t">
-        <tr><th>ID do cliente</th><th>Cliente</th><th>Loja / domínio</th><th>Vence em</th><th>Faltam</th>@if ($sec['kind'] === 'ssl')<th>Emissor</th>@endif</tr>
-        @forelse ($sec['rows'] as $r)
-          <tr>
-            <td class="id">{{ $r->client_external_id }}</td>
-            <td>{{ $r->client_name }}</td>
-            <td>{{ $r->store_name }}<br><span class="url">{{ $sec['kind'] === 'domain' ? ($r->domain_name ?? $r->host) : $r->host }}</span></td>
-            <td>{{ $fmt($r->expires_on) }}</td>
-            <td><span class="tag {{ $cls($r->days) }}">{{ $left($r->days) }}</span>@if ($r->is_new)<br><span class="new">NOVO</span>@endif</td>
-            @if ($sec['kind'] === 'ssl')<td>{{ $r->ssl_issuer ?? '-' }}</td>@endif
-          </tr>
-        @empty
-          <tr><td colspan="6">Nenhum certificado vencendo</td></tr>
-        @endforelse
-      </table>
-    @endif
-  @endforeach
-
-  @php $ids = collect([...$ssl, ...$domain])->pluck('client_external_id')->unique()->sort()->values(); @endphp
-  <h3>IDs dos clientes ({{ $ids->count() }})</h3>
-  <div>{{ $ids->implode(', ') }}</div>
+  <h3>Certificados SSL ({{ count($ssl) }})</h3>
+  <table class="t">
+    <tr><th>ID do cliente</th><th>Cliente</th><th>Loja</th><th>Vence em</th><th>Faltam</th><th>Emissor</th></tr>
+    @forelse ($ssl as $r)
+      <tr>
+        <td class="id">{{ $r->client_external_id }}</td>
+        <td>{{ $r->client_name }}</td>
+        <td>{{ $r->store_name }}<br><span class="url">{{ $r->host }}</span></td>
+        <td>{{ $fmt($r->expires_on) }}</td>
+        <td><span class="tag {{ $cls($r->days) }}">{{ $left($r->days) }}</span>@if ($r->is_new)<br><span class="new">NOVO</span>@endif</td>
+        <td>{{ $r->ssl_issuer ?? '-' }}</td>
+      </tr>
+    @empty
+      <tr><td colspan="6">Nenhum certificado vencendo</td></tr>
+    @endforelse
+  </table>
 
   <div class="foot">Monitorly · Futura Sistemas</div>
 </div>
