@@ -7,6 +7,7 @@ import ContentCard from '../components/ContentCard.vue'
 import Empty from '../components/Empty.vue'
 import IncidentBadge from '../components/IncidentBadge.vue'
 import KV from '../components/KV.vue'
+import LocationsCard from '../components/LocationsCard.vue'
 import PageHeader from '../components/PageHeader.vue'
 import ResponseChart from '../components/ResponseChart.vue'
 import Segmented from '../components/Segmented.vue'
@@ -18,7 +19,7 @@ import StatusDot from '../components/StatusDot.vue'
 import StoreConfigDialog from '../components/StoreConfigDialog.vue'
 import Timeline from '../components/Timeline.vue'
 import { RANGE_HOURS, RANGE_OPTIONS, type Segment } from '../components/ranges'
-import { api, type Check, type Incident, type SeriesPoint, type Store } from '../lib/api'
+import { api, type Check, type Incident, type SeriesPoint, type Store, type VoteSummary } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { daysUntil, ERROR_LABELS, fmtDate, fmtDateTime, fmtDuration, fmtMs, fmtPct, timeAgo } from '../lib/format'
 import { usePoll } from '../lib/usePoll'
@@ -47,6 +48,12 @@ async function checkNow() {
 }
 
 const s = computed(() => store.data.value)
+// votação entre locais gravada na verificação (quando havia sondas)
+function voteText(c: Check) {
+  if (!c.votes) return ''
+  const v = (typeof c.votes === 'string' ? JSON.parse(c.votes) : c.votes) as VoteSummary
+  return v.total > 1 ? ` · ${v.offline}/${v.total} locais fora` : ''
+}
 const sslDays = computed(() => daysUntil(s.value?.ssl_valid_to))
 const domainView = computed(() => {
   const st = domain.data.value?.status ?? s.value?.domain_status ?? 'unknown'
@@ -88,6 +95,8 @@ const domainView = computed(() => {
       <div class="card p-4"><div class="text-xs text-muted">Código HTTP</div><div class="mt-2 text-2xl font-semibold text-white tabular-nums">{{ s.last_http_code ?? '—' }}</div></div>
       <div class="card col-span-2 p-4 lg:col-span-1"><div class="text-xs text-muted">Última verificação</div><div class="mt-2 text-lg font-semibold text-white">{{ timeAgo(s.last_check_at) }}</div><div class="text-xs text-muted">{{ fmtDateTime(s.last_check_at) }} · a cada {{ s.interval_minutes }} min<template v-if="!s.active"> · PAUSADO</template></div></div>
     </div>
+
+    <LocationsCard class="mt-6" :store-id="id" />
 
     <Card class="mt-6" title="Linha do tempo">
       <template #actions><Segmented v-model="range" :options="RANGE_OPTIONS" /></template>
@@ -158,7 +167,7 @@ const domainView = computed(() => {
               <td class="px-4 py-2"><StatusDot :status="c.status" :pulse="false" /></td>
               <td class="px-4 py-2">{{ c.http_code ?? '—' }}</td>
               <td class="whitespace-nowrap px-4 py-2 text-right">{{ fmtMs(c.response_ms) }}</td>
-              <td class="max-w-[260px] truncate px-4 py-2 font-sans text-muted" :title="c.error_message ?? ''">{{ c.error_message ?? 'OK' }}{{ c.attempts > 1 ? ` · ${c.attempts} tentativas` : '' }}</td>
+              <td class="max-w-[260px] truncate px-4 py-2 font-sans text-muted" :title="c.error_message ?? ''">{{ c.error_message ?? 'OK' }}{{ c.attempts > 1 ? ` · ${c.attempts} tentativas` : '' }}{{ voteText(c) }}</td>
             </tr>
           </tbody>
         </table>

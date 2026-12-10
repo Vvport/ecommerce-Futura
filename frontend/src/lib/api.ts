@@ -58,6 +58,22 @@ export interface Incident {
 export interface Check {
   id: number; checked_at: string; status: Exclude<Status, 'unknown'>; http_code: number | null; response_ms: number | null
   error_type: string | null; error_message: string | null; final_url: string | null; attempts: number
+  votes: string | VoteSummary | null; main_overruled: boolean
+}
+
+// Teste de outros lugares (sondas)
+export interface ProbeItem {
+  id: number; name: string; city: string | null; active: boolean; status: 'unknown' | 'ok' | 'silent'; version: string | null
+  last_ip: string | null; last_seen_at: string | null; created_at: string; checks_1h: number; offline_1h: number; confirms_24h: number
+}
+export interface LocationView {
+  name: string; main: boolean; probe_id?: number; probe_status?: ProbeItem['status']; status: Exclude<Status, 'unknown'> | null
+  http_code: number | null; response_ms: number | null; error: string | null; checked_at: string | null
+}
+export interface VoteSummary { offline: number; total: number; locations: LocationView[] }
+export interface StoreLocations {
+  enabled: boolean; live: number; waiting: boolean; locations: LocationView[]
+  last_vote: (VoteSummary & { checked_at: string; final: Status; main_overruled: boolean }) | null
 }
 
 export interface SeriesPoint { time: string; uptime: number | string | null; avg_ms: number | null; max_ms: number | null; offline: number; unstable: number; total: number }

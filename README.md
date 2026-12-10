@@ -28,6 +28,10 @@ Feito na mesma linha do e-commerce da empresa: **PHP (Laravel)** no servidor e *
 - **Servidor principal (ataques)**: um agente pequeno instalado no servidor do e-commerce lê os acessos do Nginx/Apache a cada minuto e avisa de **DDoS**, **IP acessando demais**, **força bruta no login**, **varredura procurando falhas** (.env, wp-login, SQL injection), **muitos erros 5xx**, **SYN flood**, **CPU/memória/disco no limite** e **servidor sem sinal**.
   Tela **Servidores** com gráfico de acessos, IPs que mais acessam e histórico. Veja [Servidor principal](#servidor-principal-ataques).
 
+- **Teste de outros lugares**: sondas pequenas instaladas em outras cidades (um VPS barato serve) também testam as lojas.
+  Quando o servidor principal não consegue acessar uma loja, as sondas testam na hora e a loja **só fica Offline se mais da metade dos locais concordar**.
+  Assim a internet do servidor não gera alarme falso. Tela **Locais de teste** e card na página da loja com o resultado de cada local. Veja [Teste de outros lugares](#teste-de-outros-lugares).
+
 - **Painel do cliente**: tela simples que aparece **dentro do admin do e-commerce** do cliente, com o vencimento do **domínio**, a validade do **certificado SSL** e o status da **replicação** com o ERP (**Envio** e **Recebimento** separados).
   O cliente não recebe link do Monitorly. Sem dados internos (IPs, incidentes, logs). A equipe vê a mesma tela na página do cliente. Veja [Painel do cliente](#painel-do-cliente).
 
@@ -86,7 +90,7 @@ São 6 serviços:
 | `api` | Laravel com php-fpm (a API do painel) |
 | `worker` | faz as verificações dos sites (2 por padrão, mude em `WORKER_REPLICAS`) |
 | `pagespeed` | mede a velocidade das lojas no Google PageSpeed (uma vez por dia) |
-| `scheduler` | a cada poucos segundos coloca na fila as lojas que precisam ser verificadas, envia os alertas, sincroniza os clientes e apaga dados antigos |
+| `scheduler` | a cada poucos segundos coloca na fila as lojas que precisam ser verificadas, decide a votação das sondas, envia os alertas, sincroniza os clientes e apaga dados antigos |
 | `web` | nginx: mostra o painel (Vue) e encaminha `/api` para o Laravel |
 
 Na primeira subida ele cria as tabelas, o primeiro administrador e carrega os clientes sozinho.
@@ -180,6 +184,34 @@ O log precisa estar no formato padrão (`combined`), que é o padrão do Nginx e
 | Sem sinal | agente sem mandar dados por 5 minutos (servidor caiu, travou ou o cron parou) |
 
 Cada alerta vai por e-mail e Discord **uma vez** quando começa, e fecha sozinho 5 minutos depois que para. O Monitorly **avisa**, não bloqueia: para bloquear um IP use o firewall do servidor (ex.: `ufw deny from IP`) ou o Cloudflare.
+
+## Teste de outros lugares
+
+Evita alarme falso quando o problema é a internet do **servidor do Monitorly**, e não a loja.
+
+**Como funciona**
+
+1. O servidor principal testa as lojas como sempre.
+2. Se ele **não consegue acessar** uma loja, não marca Offline na hora: pede para as **sondas** testarem a mesma loja.
+3. A loja só fica **Offline** (com incidente e alerta) se **mais da metade** dos locais (servidor principal + sondas) também não acessar.
+   Empate não derruba. Ex.: com 2 sondas, precisa de 2 dos 3 locais falhando.
+4. Se a maioria acessou, a loja fica Online e o log mostra de onde falhou. Se isso acontecer com 3 ou mais lojas em 10 minutos, chega o alerta **"Servidor principal com problema para acessar a internet"**.
+5. Sonda sem dar sinal por 3 minutos sai da votação e a equipe recebe o alerta **"Sonda sem sinal"**.
+6. Sem nenhuma sonda (ou todas sem sinal), funciona só com o servidor principal, igual antes.
+7. As sondas que não responderem em 60 segundos ficam de fora daquela votação.
+
+Fora as confirmações, cada sonda testa cada loja a cada 5 minutos, só para mostrar na página da loja.
+Os tempos mudam em **Configurações → Teste de outros lugares**. O alerta é o tipo *Local de teste com problema*.
+
+**Instalar uma sonda** (precisa ser administrador):
+
+1. Arrume uma máquina Linux em **outra cidade ou outra internet** (um VPS barato serve). Ela precisa abrir o endereço do Monitorly (`PUBLIC_URL`).
+2. No Monitorly: **Locais de teste → Adicionar sonda**, dê nome e cidade.
+3. Copie os comandos que aparecem e rode na máquina. O `--test` confere a ligação sem mandar nada. A última linha coloca a sonda no cron.
+4. Em até 1 minuto ela aparece como **Funcionando**.
+
+A sonda é um arquivo PHP só (`backend/resources/probe/monitorly-probe.php`, PHP 7.4+ com `php-curl`). Ela só testa os endereços que o Monitorly manda,
+não acessa endereços internos (10.x, 192.168.x...) e não segue redirecionamentos. Log em `/opt/monitorly-probe/probe.log`.
 
 ## Painel do cliente
 
@@ -320,6 +352,8 @@ backend/                       Laravel
   app/Alerts/                  fila e envio de alertas (e-mail e Discord)
   app/Servers/ServerWatch.php  regras de ataque do servidor principal (DDoS, força bruta, varredura...)
   resources/agent/             agente que roda no servidor do e-commerce
+  app/Probes/Consensus.php     teste de outros lugares: votação entre servidor principal e sondas
+  resources/probe/             sonda que roda em outra cidade
   app/Clients/ClientSource.php PONTO DE INTEGRAÇÃO com o sistema interno
   app/ClientPanel/             dados do painel do cliente (API para o e-commerce em Http/Controllers/IntegrationController.php)
   app/Replication/             status da replicação (e-commerce <-> ERP) para o painel do cliente; PONTO DE INTEGRAÇÃO em ReplicationSource.php

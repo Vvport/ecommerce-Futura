@@ -11,7 +11,7 @@ import { usePoll } from '../lib/usePoll'
 
 interface Settings {
   retries: number; retryDelaySeconds: number; alertCooldownMinutes: number; sslWarningDays: number
-  domainWarningDays: number; recurringThreshold: number; contentChangePercent: number; ddosMinRpm: number; ddosMultiplier: number; ipFloodRpm: number; loginPerIpRpm: number; scanPerIp: number; serverSilentMinutes: number; discordTypes: string[]
+  domainWarningDays: number; recurringThreshold: number; contentChangePercent: number; ddosMinRpm: number; ddosMultiplier: number; ipFloodRpm: number; loginPerIpRpm: number; scanPerIp: number; serverSilentMinutes: number; probeConfirmSeconds: number; probeRoutineMinutes: number; probeSilentMinutes: number; discordTypes: string[]
 }
 interface SettingsResp { settings: Settings; alertTypes: { type: string; label: string }[]; channels: { email: boolean; discord: boolean }; clientSource: string }
 interface AlertRow { id: number; type: string; title: string; status: string; attempts: number; last_error: string | null; created_at: string }
@@ -48,7 +48,7 @@ async function test(channel: 'email' | 'discord') {
   } catch (e) { testError.value = e as Error } finally { testing.value = false }
 }
 
-const numbers: { key: keyof Settings; label: string; hint: string; min: number; max: number; group: 'mon' | 'alert' | 'server' }[] = [
+const numbers: { key: keyof Settings; label: string; hint: string; min: number; max: number; group: 'mon' | 'alert' | 'server' | 'probe' }[] = [
   { key: 'retries', label: 'Tentativas extras antes de dar offline', hint: 'Evita falso positivo: só marca offline se falhar todas.', min: 0, max: 5, group: 'mon' },
   { key: 'retryDelaySeconds', label: 'Espera entre tentativas (segundos)', hint: 'Tempo entre uma tentativa e outra.', min: 1, max: 60, group: 'mon' },
   { key: 'sslWarningDays', label: 'Avisar SSL com antecedência (dias)', hint: 'Alerta quando o certificado estiver perto de vencer.', min: 1, max: 90, group: 'mon' },
@@ -62,6 +62,9 @@ const numbers: { key: keyof Settings; label: string; hint: string; min: number; 
   { key: 'loginPerIpRpm', label: 'Força bruta: logins/min por IP', hint: 'Tentativas de login por minuto de um mesmo IP.', min: 2, max: 1000, group: 'server' },
   { key: 'scanPerIp', label: 'Varredura: pedidos suspeitos por IP', hint: 'Pedidos tipo .env, wp-login, SQL injection por minuto.', min: 2, max: 10000, group: 'server' },
   { key: 'serverSilentMinutes', label: 'Agente sem sinal (minutos)', hint: 'Avisa se o servidor parar de mandar dados.', min: 2, max: 120, group: 'server' },
+  { key: 'probeConfirmSeconds', label: 'Esperar as sondas (segundos)', hint: 'Tempo máximo esperando as sondas confirmarem. Depois decide com quem respondeu.', min: 20, max: 300, group: 'probe' },
+  { key: 'probeRoutineMinutes', label: 'Teste de rotina das sondas (minutos)', hint: 'De quanto em quanto tempo cada sonda testa cada loja (para mostrar na tela da loja).', min: 1, max: 60, group: 'probe' },
+  { key: 'probeSilentMinutes', label: 'Sonda sem sinal (minutos)', hint: 'Sonda sem dar sinal por esse tempo sai da votação e a equipe é avisada.', min: 2, max: 60, group: 'probe' },
 ]
 </script>
 
@@ -118,6 +121,17 @@ const numbers: { key: keyof Settings; label: string; hint: string; min: number; 
             <p class="mt-1 text-[11px] text-muted">{{ n.hint }}</p>
           </div>
         </div>
+      </Card>
+
+      <Card title="Teste de outros lugares (sondas)">
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div v-for="n in numbers.filter((x) => x.group === 'probe')" :key="n.key">
+            <label class="label">{{ n.label }}</label>
+            <input v-model.number="(s[n.key] as number)" type="number" class="input" :min="n.min" :max="n.max" />
+            <p class="mt-1 text-[11px] text-muted">{{ n.hint }}</p>
+          </div>
+        </div>
+        <p class="mt-4 text-xs text-muted">As sondas são instaladas no menu Locais de teste.</p>
       </Card>
 
       <Card title="Canais de notificação">

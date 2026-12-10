@@ -21,7 +21,7 @@ class DispatchChecks extends Command
     {
         $due = DB::select(<<<'SQL'
             UPDATE stores s SET next_check_at = now() + make_interval(mins => s.interval_minutes)
-            WHERE s.id IN (SELECT id FROM stores WHERE active AND next_check_at <= now() ORDER BY next_check_at LIMIT 200 FOR UPDATE SKIP LOCKED)
+            WHERE s.id IN (SELECT id FROM stores WHERE active AND next_check_at <= now() AND confirm_requested_at IS NULL ORDER BY next_check_at LIMIT 200 FOR UPDATE SKIP LOCKED)
             RETURNING s.id
         SQL);
         foreach ($due as $s) {
