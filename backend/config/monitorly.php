@@ -1,0 +1,26 @@
+<?php
+
+return [
+    // Primeiro administrador (criado só quando não existe nenhum usuário)
+    'admin' => [
+        'name' => env('ADMIN_NAME', 'Administrador'),
+        'email' => env('ADMIN_EMAIL', 'admin@futurasistemas.com.br'),
+        'password' => env('ADMIN_PASSWORD', 'admin123'),
+    ],
+
+    // Fonte de clientes: "mock" (dados fictícios) ou "http" (API do sistema interno)
+    'client_source' => env('CLIENT_SOURCE', 'mock'),
+    'client_source_url' => env('CLIENT_SOURCE_URL'),
+    'client_source_token' => env('CLIENT_SOURCE_TOKEN'),
+    'client_sync_minutes' => (int) env('CLIENT_SYNC_MINUTES', 30),
+    'demo_history' => (bool) env('DEMO_HISTORY', false),
+
+    // Monitoramento
+    'check_retention_days' => (int) env('CHECK_RETENTION_DAYS', 90),
+    // NUNCA ligar sem necessidade: libera acesso a IPs internos (desliga a proteção contra SSRF)
+    'allow_private_targets' => (bool) env('ALLOW_PRIVATE_TARGETS', false),
+
+    // Alertas
+    'discord_webhook_url' => env('DISCORD_WEBHOOK_URL'),
+    'public_url' => rtrim(env('PUBLIC_URL', 'http://localhost:8080'), '/'),
+];
