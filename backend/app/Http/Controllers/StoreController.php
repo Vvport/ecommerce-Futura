@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Jobs\RunPageSpeed;
+use App\Monitor\ContentWatch;
 use App\Monitor\DomainChecker;
 use App\Monitor\Ssrf;
 use App\PageSpeed\PageSpeed;
@@ -29,7 +30,8 @@ class StoreController
             SELECT s.id, s.name, s.url, s.status, s.status_reason, s.active, s.interval_minutes, s.last_check_at, s.last_response_ms,
               s.last_http_code, s.ssl_valid_to, s.domain_expires_at, s.source, c.id AS client_id, c.name AS client_name,
               '.self::UPTIME_24H.' AS uptime_24h,
-              (SELECT p.score FROM pagespeed_results p WHERE p.store_id=s.id AND p.strategy=\'mobile\' AND p.error IS NULL ORDER BY p.checked_at DESC LIMIT 1) AS pagespeed_mobile
+              (SELECT p.score FROM pagespeed_results p WHERE p.store_id=s.id AND p.strategy=\'mobile\' AND p.error IS NULL ORDER BY p.checked_at DESC LIMIT 1) AS pagespeed_mobile,
+              (SELECT CASE WHEN x.suspicious THEN \'suspicious\' ELSE \'changed\' END FROM content_changes x WHERE x.store_id=s.id AND x.status=\'aberta\') AS content_alert
             FROM stores s JOIN clients c ON c.id=s.client_id
             WHERE (?::text IS NULL OR s.status=?) AND (?::int IS NULL OR c.id=?)
               AND (?::text IS NULL OR s.name ILIKE ? OR s.url ILIKE ? OR c.name ILIKE ?)
@@ -104,6 +106,43 @@ class StoreController
         return ['ok' => true];
     }
 
+    /** Alerta de mudança estranha: base atual, alerta aberto e histórico. */
+    public function content(int $id)
+    {
+        $enabled = DB::table('stores')->where('id', $id)->value('content_watch') ?? abort(404, 'Loja não encontrada');
+        $b = DB::selectOne('SELECT b.*, u.name AS accepted_by_name FROM page_baselines b LEFT JOIN users u ON u.id=b.accepted_by WHERE b.store_id=?', [$id]);
+        $base = $b ? json_decode($b->fingerprint, true) : null;
+        $changes = DB::select('SELECT c.id, c.status, c.suspicious, c.reasons, c.new_domains, c.change_percent, c.detected_at, c.last_seen_at,
+              c.seen_count, c.resolved_at, u.name AS resolved_by_name, c.before->>\'title\' AS before_title, c.after->>\'title\' AS after_title,
+              (c.before->>\'word_count\')::int AS before_words, (c.after->>\'word_count\')::int AS after_words
+            FROM content_changes c LEFT JOIN users u ON u.id=c.resolved_by WHERE c.store_id=? ORDER BY c.detected_at DESC LIMIT 20', [$id]);
+        foreach ($changes as $c) {
+            $c->reasons = json_decode($c->reasons, true);
+            $c->new_domains = json_decode($c->new_domains, true);
+        }
+
+        return [
+            'enabled' => (bool) $enabled,
+            'threshold' => Settings::get('contentChangePercent'),
+            'baseline' => $base ? [
+                'title' => $base['title'], 'word_count' => $base['word_count'], 'domains' => $base['domains'],
+                'captured_at' => $b->captured_at, 'updated_at' => $b->updated_at, 'accepted_by_name' => $b->accepted_by_name,
+            ] : null,
+            'open' => collect($changes)->firstWhere('status', 'aberta'),
+            'history' => $changes,
+        ];
+    }
+
+    /** Aceita a mudança como a nova página "normal" da loja. */
+    public function contentAccept(Request $request, int $id, int $changeId)
+    {
+        abort_unless(DB::table('content_changes')->where('id', $changeId)->where('store_id', $id)->exists(), 404, 'Alerta não encontrado');
+        $c = ContentWatch::accept($changeId, $request->user()->id) ?? abort(409, 'Este alerta já foi fechado');
+        Audit::log('aceitou_mudanca_pagina', 'store', $id, ['change_id' => $changeId, 'suspicious' => $c->suspicious, 'new_domains' => json_decode($c->new_domains, true)]);
+
+        return ['ok' => true];
+    }
+
     /** Pede ao worker para verificar agora. */
     public function checkNow(int $id)
     {
@@ -118,6 +157,7 @@ class StoreController
         'interval_minutes' => 'sometimes|integer|in:1,3,5,10',
         'timeout_ms' => 'sometimes|integer|min:2000|max:60000',
         'slow_threshold_ms' => 'sometimes|integer|min:200|max:60000',
+        'content_watch' => 'sometimes|boolean',
     ];
 
     public function update(Request $request, int $id)
@@ -148,7 +188,7 @@ class StoreController
         $id = DB::table('stores')->insertGetId([
             'client_id' => $data['client_id'], 'source' => 'manual', 'name' => $data['name'], 'url' => $data['url'],
             'interval_minutes' => $data['interval_minutes'] ?? 5, 'timeout_ms' => $data['timeout_ms'] ?? 15000,
-            'slow_threshold_ms' => $data['slow_threshold_ms'] ?? 3000,
+            'slow_threshold_ms' => $data['slow_threshold_ms'] ?? 3000, 'content_watch' => $data['content_watch'] ?? true,
         ]);
         Audit::log('cadastrou_loja', 'store', $id, $data);
 

@@ -22,6 +22,9 @@ Feito na mesma linha do e-commerce da empresa: **PHP (Laravel)** no servidor e *
 - **Velocidade da loja (nota do Google)**: uma vez por dia o Monitorly pede ao Google PageSpeed Insights a nota de 0 a 100 de cada loja, no celular e no computador.
   Mostra na página da loja a nota, os tempos principais, o que melhorar (do mais importante para o menos, já em português) e o gráfico da nota nos últimos 90 dias.
   A nota do celular aparece na lista de lojas e o relatório PDF do cliente ganha a seção "Velocidade das lojas". Veja [Velocidade da loja](#velocidade-da-loja-google-pagespeed).
+- **Alerta de mudança estranha**: avisa quando a página inicial da loja muda do nada, o que pode ser invasão ou erro de deploy.
+  Avisa como **possível invasão** (vermelho) quando aparece código carregado de um domínio de fora que a loja não usava, e como **página mudou** (amarelo) quando o título muda, a página fica quase vazia ou boa parte do texto muda de uma vez.
+  Aparece na página da loja, com o botão **Aceitar mudança como nova base**, e na lista de lojas. Veja [Mudança estranha na página](#mudança-estranha-na-página).
 
 ### Como ele decide o status
 
@@ -113,6 +116,20 @@ A cota grátis é de 25.000 análises por dia. Cada loja usa 2 por dia (celular 
 A nota do celular quase sempre é menor, porque o Google simula um celular comum com internet lenta. É a que mais importa para o Google.
 A nota muda um pouco de uma análise para outra (5 pontos para cima ou para baixo é normal). Olhe a tendência no gráfico.
 
+### Mudança estranha na página
+
+Não precisa configurar nada. Funciona junto com a verificação normal, usando a mesma página que já é baixada.
+
+- **Primeira verificação**: o Monitorly guarda um "retrato" da página inicial (título, texto e domínios de fora que ela carrega). Esse retrato é a **base**.
+- **Nas próximas**: compara com a base. Preço, data, hora, estoque, contadores e códigos de segurança (tokens) são ignorados, para não dar alarme falso.
+- **Mudanças pequenas** (produto novo, texto do dia a dia): a base acompanha sozinha, sem avisar.
+- **Possível invasão** (crítico): apareceu script, iframe ou formulário de um domínio que a página não usava (ex.: um script que rouba cartão). Esse alerta **não fecha sozinho**: alguém precisa conferir e aceitar.
+- **Página mudou** (atenção): o título mudou, a página ficou quase vazia, ou `contentChangePercent`% do texto mudou de uma vez (padrão 50%, muda em **Configurações**). Se a página voltar ao normal, o alerta fecha sozinho.
+- O aviso vai por e-mail e Discord **uma vez** por alerta. Só avisa de novo se aparecer mais um domínio de fora.
+- Quando a mudança for legítima (site novo, troca de plataforma), clique em **Aceitar mudança como nova base** na página da loja. Fica registrado na auditoria quem aceitou.
+- Lojas cuja página inicial muda demais sozinha podem ter o alerta desligado em **Configurar** na página da loja.
+- Lojas feitas só em JavaScript (a página chega quase sem texto) só recebem o alerta de domínio novo e de título.
+
 ## Ligar no sistema interno
 
 Toda a parte de clientes passa por um único ponto: `backend/app/Clients/ClientSource.php`.
@@ -193,6 +210,7 @@ Login local padrão: `admin@futurasistemas.com.br` / `admin123` (troque no prime
 ```
 backend/                       Laravel
   app/Monitor/                 verificação HTTP, SSL, domínio, regras de status, proteção SSRF
+  app/Monitor/ContentWatch.php alerta de mudança estranha (PageFingerprint.php = "retrato" da página)
   app/Jobs/CheckStore.php      tarefa da fila: verifica uma loja
   app/Console/Commands/        agendador: enfileirar verificações, enviar alertas, sincronizar, limpar
   app/PageSpeed/               nota de velocidade (Google PageSpeed Insights)

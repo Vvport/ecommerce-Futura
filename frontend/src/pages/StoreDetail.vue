@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ExternalLink, Globe2, Lock, RefreshCw, Settings2 } from 'lucide-vue-next'
 import Card from '../components/Card.vue'
+import ContentCard from '../components/ContentCard.vue'
 import Empty from '../components/Empty.vue'
 import IncidentBadge from '../components/IncidentBadge.vue'
 import KV from '../components/KV.vue'
@@ -124,6 +125,8 @@ const domainView = computed(() => {
         </Card>
       </div>
     </div>
+
+    <ContentCard class="mt-6" :store-id="id" />
 
     <SpeedCard class="mt-6" :store-id="id" :url="s.url" />
 

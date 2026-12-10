@@ -11,7 +11,7 @@ import { usePoll } from '../lib/usePoll'
 
 interface Settings {
   retries: number; retryDelaySeconds: number; alertCooldownMinutes: number; sslWarningDays: number
-  domainWarningDays: number; recurringThreshold: number; discordTypes: string[]
+  domainWarningDays: number; recurringThreshold: number; contentChangePercent: number; discordTypes: string[]
 }
 interface SettingsResp { settings: Settings; alertTypes: { type: string; label: string }[]; channels: { email: boolean; discord: boolean }; clientSource: string }
 interface AlertRow { id: number; type: string; title: string; status: string; attempts: number; last_error: string | null; created_at: string }
@@ -55,6 +55,7 @@ const numbers: { key: keyof Settings; label: string; hint: string; min: number; 
   { key: 'domainWarningDays', label: 'Avisar domínio com antecedência (dias)', hint: 'Alerta quando o domínio estiver perto de vencer.', min: 1, max: 180, group: 'mon' },
   { key: 'alertCooldownMinutes', label: 'Agrupar alertas repetidos (minutos)', hint: 'O mesmo alerta da mesma loja não é repetido dentro desse tempo.', min: 1, max: 1440, group: 'alert' },
   { key: 'recurringThreshold', label: 'Falhas recorrentes a partir de', hint: 'Quantidade de incidentes em 24h para avisar falha recorrente.', min: 2, max: 50, group: 'alert' },
+  { key: 'contentChangePercent', label: 'Mudança estranha: % do texto que muda', hint: 'Avisa quando essa parte do texto da página inicial muda de uma vez. Script de domínio novo sempre avisa.', min: 10, max: 95, group: 'alert' },
 ]
 </script>
 

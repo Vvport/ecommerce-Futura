@@ -14,6 +14,7 @@ class Settings
         'ssl_expiring' => 'Certificado SSL próximo do vencimento',
         'recurring_failures' => 'Falhas recorrentes',
         'critical_incident' => 'Incidente crítico',
+        'content_change' => 'Mudança estranha na página (possível invasão)',
     ];
 
     public const DEFAULTS = [
@@ -23,7 +24,8 @@ class Settings
         'sslWarningDays' => 15,
         'domainWarningDays' => 30,
         'recurringThreshold' => 3,      // incidentes em 24h que contam como "falhas recorrentes"
-        'discordTypes' => ['offline', 'recovered', 'slow', 'ssl_expiring', 'recurring_failures', 'critical_incident'],
+        'contentChangePercent' => 50,   // % do texto da página que precisa mudar de uma vez para alertar
+        'discordTypes' => ['offline', 'recovered', 'slow', 'ssl_expiring', 'recurring_failures', 'critical_incident', 'content_change'],
     ];
 
     public const RULES = [
@@ -33,8 +35,9 @@ class Settings
         'sslWarningDays' => 'required|integer|min:1|max:90',
         'domainWarningDays' => 'required|integer|min:1|max:180',
         'recurringThreshold' => 'required|integer|min:2|max:50',
+        'contentChangePercent' => 'required|integer|min:10|max:95',
         'discordTypes' => 'present|array',
-        'discordTypes.*' => 'in:offline,recovered,slow,ssl_expiring,recurring_failures,critical_incident',
+        'discordTypes.*' => 'in:offline,recovered,slow,ssl_expiring,recurring_failures,critical_incident,content_change',
     ];
 
     public static function all(): array

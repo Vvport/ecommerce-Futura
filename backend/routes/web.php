@@ -39,6 +39,8 @@ Route::prefix('api')->middleware('throttle:api')->group(function () {
         Route::get('stores/{id}/domain', [StoreController::class, 'domain'])->whereNumber('id');
         Route::get('stores/{id}/pagespeed', [StoreController::class, 'pagespeed'])->whereNumber('id');
         Route::post('stores/{id}/pagespeed', [StoreController::class, 'pagespeedRun'])->whereNumber('id')->middleware('throttle:10,1');
+        Route::get('stores/{id}/content', [StoreController::class, 'content'])->whereNumber('id');
+        Route::post('stores/{id}/content/{changeId}/accept', [StoreController::class, 'contentAccept'])->whereNumber(['id', 'changeId']);
         Route::post('stores/{id}/check-now', [StoreController::class, 'checkNow'])->whereNumber('id');
 
         Route::get('incidents', [IncidentController::class, 'index']);
