@@ -187,9 +187,10 @@ class Runner
                 $days = (int) floor((strtotime($ssl['valid_to']) - time()) / 86400);
                 if ($days <= Settings::get('sslWarningDays')) {
                     $msg = $days < 0 ? "Certificado SSL de $label VENCEU há ".(-$days).' dia(s)' : "Certificado SSL de $label vence em $days dia(s)";
-                    $queued = AlertQueue::push('ssl_expiring', "🔒 $msg", "$msg (".date('d/m/Y', strtotime($ssl['valid_to'])).").\nURL: {$store->url}",
-                        $days < 3 ? 'critical' : 'warning', "ssl:{$store->id}", $store->id, null, 24 * 60);
-                    if ($queued) {
+                    // só registra no histórico da loja (1x por dia). O aviso para a equipe sai
+                    // num PDF único com todas as lojas (monitorly:expiry-report), sem um alerta por loja.
+                    $recent = DB::selectOne("SELECT 1 FROM events WHERE store_id=? AND type='ssl_expiring' AND created_at > now() - interval '24 hours'", [$store->id]);
+                    if (! $recent) {
                         $this->event($store, 'ssl_expiring', 'warning', $msg);
                     }
                 }

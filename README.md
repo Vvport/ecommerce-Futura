@@ -103,6 +103,22 @@ O painel sobe em HTTP na porta 8080. Para usar com domínio e HTTPS, coloque na 
 Depois de mudar o `.env`, rode `docker compose up -d`. Em **Configurações** tem um botão para mandar mensagem de teste.
 Quem recebe cada tipo de alerta por e-mail é escolhido em **Funcionários**.
 
+### Aviso de SSL e domínio vencendo
+
+Aviso **só para a equipe** (suporte e programadores). O cliente nunca recebe.
+
+- Roda 1 vez por dia às `EXPIRY_REPORT_TIME` (padrão `08:00`, horário de Brasília).
+- Avisa quando uma loja chega a **30, 15 e 7 dias** do vencimento (mude em `EXPIRY_MILESTONES`) e quando **vence**. Cada marco é avisado uma vez só. Se o certificado for renovado, começa do zero.
+- Como os vencimentos costumam cair no mesmo dia, **não manda um alerta por loja**: manda **uma mensagem só** no Discord e **um e-mail só** (os funcionários vão em cópia oculta), com um **PDF anexo** listando o **ID de cada cliente**, a loja, o domínio, a data e quantos dias faltam. O PDF tem uma seção para SSL e outra para domínio.
+- Recebe o e-mail quem estiver marcado em *SSL próximo do vencimento* na tela **Funcionários**. No Discord, o tipo precisa estar ligado em **Configurações**.
+- Se o Discord e o e-mail falharem, tenta de novo no dia seguinte.
+
+```bash
+docker compose exec api php artisan monitorly:expiry-report --dry-run        # só mostra quantos tem
+docker compose exec api php artisan monitorly:expiry-report --pdf=/tmp/v.pdf # só gera o PDF
+docker compose exec api php artisan monitorly:expiry-report --force          # manda agora, mesmo sem marco novo
+```
+
 ### Velocidade da loja (Google PageSpeed)
 
 Precisa de uma chave grátis do Google (sem ela o Google recusa quase todas as análises):
