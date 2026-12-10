@@ -3,6 +3,7 @@
 namespace App\Monitor;
 
 use App\Alerts\AlertQueue;
+use App\Probes\Consensus;
 use App\Support\Fmt;
 use App\Support\Settings;
 use Illuminate\Support\Facades\DB;
@@ -39,6 +40,10 @@ class Runner
         }
         $last = end($attempts);
         $c = Classifier::classify($attempts, $store->url, $store->slow_threshold_ms);
+        // Servidor principal viu a loja fora do ar e existem sondas: pergunta aos outros locais antes de decidir
+        if (Consensus::deferIfNeeded($store, $c, $last, count($attempts))) {
+            return ['classification' => $c, 'result' => $last, 'attempts' => count($attempts), 'deferred' => true];
+        }
         $this->saveResult($store, $c, $last, count($attempts));
         try {
             $this->content->inspect($store, $last);
@@ -59,7 +64,11 @@ class Runner
         DB::table('incident_updates')->insert(['incident_id' => $incidentId, 'kind' => 'system', 'message' => $message]);
     }
 
-    public function saveResult(object $store, array $c, HttpResult $r, int $attempts): void
+    /**
+     * @param  array|null  $votes  resultado da votação entre locais (servidor principal + sondas), quando houve
+     * @param  bool  $mainOverruled  o servidor principal não acessou, mas a maioria dos locais acessou
+     */
+    public function saveResult(object $store, array $c, HttpResult $r, int $attempts, ?array $votes = null, bool $mainOverruled = false): void
     {
         $clientName = $store->client_name ?? DB::table('clients')->where('id', $store->client_id)->value('name');
         $label = "{$store->name} ({$clientName})";
@@ -67,8 +76,9 @@ class Runner
 
         DB::table('checks')->insert([
             'store_id' => $store->id, 'status' => $c['status'], 'http_code' => $r->httpCode, 'response_ms' => $r->responseMs,
-            'error_type' => $c['errorType'], 'error_message' => $c['status'] === 'online' ? null : $c['reason'],
+            'error_type' => $c['errorType'], 'error_message' => $c['status'] === 'online' && ! $mainOverruled ? null : $c['reason'],
             'final_url' => $r->finalUrl, 'attempts' => $attempts,
+            'votes' => $votes ? json_encode($votes) : null, 'main_overruled' => $mainOverruled,
         ]);
         DB::update(<<<'SQL'
             UPDATE stores SET status_changed_at = CASE WHEN status <> ? THEN now() ELSE status_changed_at END,

@@ -8,6 +8,7 @@ use App\Http\Controllers\ClientController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\IncidentController;
 use App\Http\Controllers\IntegrationController;
+use App\Http\Controllers\ProbeController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ServerController;
 use App\Http\Controllers\StoreController;
@@ -24,6 +25,11 @@ Route::prefix('api')->middleware('throttle:api')->group(function () {
     // Agente do servidor (autenticado pelo token, sem sessão)
     Route::post('agent/report', [AgentController::class, 'report'])->middleware('throttle:agent');
     Route::get('agent/script', [AgentController::class, 'script']);
+
+    // Sonda de outro local (teste de outros lugares), autenticada pelo token
+    Route::get('probe/tasks', [ProbeController::class, 'tasks'])->middleware('throttle:probe');
+    Route::post('probe/results', [ProbeController::class, 'results'])->middleware('throttle:probe');
+    Route::get('probe/script', [ProbeController::class, 'script']);
 
     // E-commerce: painel do cliente para mostrar no admin da loja (chave ECOMMERCE_API_TOKEN)
     Route::get('integration/client-panel', [IntegrationController::class, 'clientPanel'])->middleware('throttle:integration');
@@ -54,11 +60,14 @@ Route::prefix('api')->middleware('throttle:api')->group(function () {
         Route::post('stores/{id}/pagespeed', [StoreController::class, 'pagespeedRun'])->whereNumber('id')->middleware('throttle:10,1');
         Route::get('stores/{id}/content', [StoreController::class, 'content'])->whereNumber('id');
         Route::post('stores/{id}/content/{changeId}/accept', [StoreController::class, 'contentAccept'])->whereNumber(['id', 'changeId']);
+        Route::get('stores/{id}/locations', [ProbeController::class, 'storeLocations'])->whereNumber('id');
         Route::post('stores/{id}/check-now', [StoreController::class, 'checkNow'])->whereNumber('id');
 
         Route::get('servers', [ServerController::class, 'index']);
         Route::get('servers/{id}', [ServerController::class, 'show'])->whereNumber('id');
         Route::get('servers/{id}/series', [ServerController::class, 'series'])->whereNumber('id');
+
+        Route::get('probes', [ProbeController::class, 'index']);
 
         Route::get('incidents', [IncidentController::class, 'index']);
         Route::get('incidents/{id}', [IncidentController::class, 'show'])->whereNumber('id');
@@ -83,6 +92,11 @@ Route::prefix('api')->middleware('throttle:api')->group(function () {
             Route::patch('servers/{id}', [ServerController::class, 'update'])->whereNumber('id');
             Route::post('servers/{id}/token', [ServerController::class, 'token'])->whereNumber('id');
             Route::delete('servers/{id}', [ServerController::class, 'destroy'])->whereNumber('id');
+
+            Route::post('probes', [ProbeController::class, 'store']);
+            Route::patch('probes/{id}', [ProbeController::class, 'update'])->whereNumber('id');
+            Route::post('probes/{id}/token', [ProbeController::class, 'token'])->whereNumber('id');
+            Route::delete('probes/{id}', [ProbeController::class, 'destroy'])->whereNumber('id');
 
             Route::get('admin/users', [AdminController::class, 'users']);
             Route::post('admin/users', [AdminController::class, 'createUser']);

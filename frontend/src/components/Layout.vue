@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
-import { AlertTriangle, BarChart3, Building2, Server, ChevronRight, Globe, LayoutDashboard, LogOut, Menu, ScrollText, Settings, UserCircle, Users, X } from 'lucide-vue-next'
+import { AlertTriangle, BarChart3, Building2, Server, ChevronRight, Globe, LayoutDashboard, LogOut, MapPin, Menu, ScrollText, Settings, UserCircle, Users, X } from 'lucide-vue-next'
 import Logo from './Logo.vue'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
@@ -19,6 +19,7 @@ const nav = computed(() => [
   { to: '/clientes', label: 'Clientes', icon: Building2 },
   { to: '/incidentes', label: 'Incidentes', icon: AlertTriangle, badge: summary.value?.active_incidents ? { n: summary.value.active_incidents, c: 'bg-brand-strong' } : null },
   { to: '/servidores', label: 'Servidores', icon: Server, badge: summary.value?.servers_alert ? { n: summary.value.servers_alert, c: 'bg-bad' } : null },
+  { to: '/locais', label: 'Locais de teste', icon: MapPin },
   { to: '/relatorios', label: 'Histórico e relatórios', icon: BarChart3 },
 ])
 const adminNav = [

@@ -20,6 +20,8 @@ return Application::configure(basePath: dirname(__DIR__))
         then: function () {
             RateLimiter::for('api', fn (Request $r) => Limit::perMinute(600)->by($r->user()?->id ?: $r->ip()));
             RateLimiter::for('agent', fn (Request $r) => Limit::perMinute(30)->by(hash('sha256', (string) $r->bearerToken())));
+            // sonda de outro local: pede tarefas a cada ~10s e manda resultados
+            RateLimiter::for('probe', fn (Request $r) => Limit::perMinute(120)->by(hash('sha256', (string) $r->bearerToken())));
             RateLimiter::for('integration', fn (Request $r) => Limit::perMinute(300)->by($r->ip()));
             // limite de tentativas de login (força bruta)
             RateLimiter::for('login', fn (Request $r) => Limit::perMinutes(15, 10)->by($r->ip())->response(
@@ -29,7 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trustProxies(at: '*'); // atrás do nginx
-        $middleware->validateCsrfTokens(except: ['api/agent/*']); // o agente usa token, não sessão
+        $middleware->validateCsrfTokens(except: ['api/agent/*', 'api/probe/*']); // agente e sondas usam token, não sessão
         $middleware->alias(['role' => EnsureRole::class, 'active' => EnsureActive::class]);
         $middleware->redirectGuestsTo(fn () => null);
     })

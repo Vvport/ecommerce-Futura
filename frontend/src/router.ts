@@ -17,6 +17,7 @@ export const router = createRouter({
     { path: '/incidentes/:id', component: () => import('./pages/IncidentDetail.vue') },
     { path: '/servidores', component: () => import('./pages/Servers.vue') },
     { path: '/servidores/:id', component: () => import('./pages/ServerDetail.vue') },
+    { path: '/locais', component: () => import('./pages/Probes.vue') },
     { path: '/relatorios', component: () => import('./pages/Reports.vue') },
     { path: '/conta', component: Account },
     { path: '/funcionarios', component: () => import('./pages/Team.vue'), meta: admin },

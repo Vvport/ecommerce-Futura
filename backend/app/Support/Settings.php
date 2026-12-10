@@ -16,6 +16,7 @@ class Settings
         'critical_incident' => 'Incidente crítico',
         'content_change' => 'Mudança estranha na página (possível invasão)',
         'server_attack' => 'Ataque ou problema no servidor (DDoS, força bruta, varredura)',
+        'probe_problem' => 'Local de teste com problema (sonda sem sinal ou servidor sem internet)',
     ];
 
     public const DEFAULTS = [
@@ -33,7 +34,11 @@ class Settings
         'loginPerIpRpm' => 10,          // tentativas de login por minuto de um IP (força bruta)
         'scanPerIp' => 15,              // pedidos de varredura/ataque de um IP numa rodada
         'serverSilentMinutes' => 5,     // agente sem mandar dados por esse tempo = alerta
-        'discordTypes' => ['offline', 'recovered', 'slow', 'ssl_expiring', 'recurring_failures', 'critical_incident', 'content_change', 'server_attack'],
+        // Teste de outros lugares (sondas)
+        'probeConfirmSeconds' => 60,    // quanto espera as sondas responderem antes de decidir com o que tem
+        'probeRoutineMinutes' => 5,     // de quanto em quanto tempo cada sonda testa cada loja (fora as confirmações)
+        'probeSilentMinutes' => 3,      // sonda sem dar sinal por esse tempo = fora da votação + alerta
+        'discordTypes' => ['offline', 'recovered', 'slow', 'ssl_expiring', 'recurring_failures', 'critical_incident', 'content_change', 'server_attack', 'probe_problem'],
     ];
 
     public const RULES = [
@@ -50,8 +55,11 @@ class Settings
         'loginPerIpRpm' => 'required|integer|min:2|max:1000',
         'scanPerIp' => 'required|integer|min:2|max:10000',
         'serverSilentMinutes' => 'required|integer|min:2|max:120',
+        'probeConfirmSeconds' => 'required|integer|min:20|max:300',
+        'probeRoutineMinutes' => 'required|integer|min:1|max:60',
+        'probeSilentMinutes' => 'required|integer|min:2|max:60',
         'discordTypes' => 'present|array',
-        'discordTypes.*' => 'in:offline,recovered,slow,ssl_expiring,recurring_failures,critical_incident,content_change,server_attack',
+        'discordTypes.*' => 'in:offline,recovered,slow,ssl_expiring,recurring_failures,critical_incident,content_change,server_attack,probe_problem',
     ];
 
     public static function all(): array
