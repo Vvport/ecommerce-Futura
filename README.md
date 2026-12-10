@@ -28,6 +28,9 @@ Feito na mesma linha do e-commerce da empresa: **PHP (Laravel)** no servidor e *
 - **Servidor principal (ataques)**: um agente pequeno instalado no servidor do e-commerce lê os acessos do Nginx/Apache a cada minuto e avisa de **DDoS**, **IP acessando demais**, **força bruta no login**, **varredura procurando falhas** (.env, wp-login, SQL injection), **muitos erros 5xx**, **SYN flood**, **CPU/memória/disco no limite** e **servidor sem sinal**.
   Tela **Servidores** com gráfico de acessos, IPs que mais acessam e histórico. Veja [Servidor principal](#servidor-principal-ataques).
 
+- **Painel do cliente**: tela simples que aparece **dentro do admin do e-commerce** do cliente, com o vencimento do **domínio**, a validade do **certificado SSL** e o status da **replicação** com o ERP (**Envio** e **Recebimento** separados).
+  O cliente não recebe link do Monitorly. Sem dados internos (IPs, incidentes, logs). A equipe vê a mesma tela na página do cliente. Veja [Painel do cliente](#painel-do-cliente).
+
 ### Como ele decide o status
 
 | Status | Quando |
@@ -162,6 +165,58 @@ O log precisa estar no formato padrão (`combined`), que é o padrão do Nginx e
 
 Cada alerta vai por e-mail e Discord **uma vez** quando começa, e fecha sozinho 5 minutos depois que para. O Monitorly **avisa**, não bloqueia: para bloquear um IP use o firewall do servidor (ex.: `ufw deny from IP`) ou o Cloudflare.
 
+## Painel do cliente
+
+Tela simples que o **cliente** vê **dentro do admin do e-commerce** (ele não recebe link do Monitorly).
+O Monitorly entrega os dados por uma API com chave (`ECOMMERCE_API_TOKEN`) e o e-commerce mostra.
+**Como ligar no e-commerce:** [integracao-ecommerce/README.md](integracao-ecommerce/README.md) (tem exemplo em PHP e o componente Vue pronto para copiar).
+
+**O que o cliente vê**, para cada loja:
+
+| Item | O que mostra |
+| --- | --- |
+| Domínio | Em dia / Vence em breve (30 dias ou menos) / Expirado, com a data e quantos dias faltam |
+| Certificado SSL | Válido / Vence em breve / Vencido / Com problema / Sem HTTPS, com a data |
+| Replicação · Envio | Da loja para o ERP (pedidos e cadastros): Funcionando / Atrasada / Parada, última sincronização e quantos itens na fila |
+| Replicação · Recebimento | Do ERP para a loja: o mesmo |
+
+Domínio e SSL vêm das verificações que o Monitorly já faz. **Não** mostra IPs, incidentes, logs, mensagens de erro, e-mail do cliente nem nada do painel interno.
+No Monitorly, em **Clientes → (cliente)**, o card **Painel do cliente** mostra exatamente o que o cliente está vendo.
+
+### Ligar a replicação de verdade
+
+> **Hoje a replicação mostra dados fictícios.** Ainda falta combinar com os programadores de onde vem o status.
+
+Tudo passa por um único ponto: `backend/app/Replication/ReplicationSource.php`. Duas opções:
+
+**1. A replicação expõe uma URL que devolve o status em JSON** (mais simples). No `.env`:
+
+```
+REPLICATION_SOURCE=http
+REPLICATION_SOURCE_URL=https://replicacao/api/status
+REPLICATION_SOURCE_TOKEN=token-se-precisar
+```
+
+O Monitorly chama `GET REPLICATION_SOURCE_URL?client=ID-do-cliente&store=ID-da-loja` (os mesmos IDs que vêm do sistema interno, `externalId`),
+com `Authorization: Bearer TOKEN` se tiver token, e espera:
+
+```json
+{
+  "send":    { "status": "ok", "lastAt": "2026-12-10T10:00:00-03:00", "pending": 0 },
+  "receive": { "status": "ok", "lastAt": "2026-12-10T09:58:00-03:00", "pending": 3 }
+}
+```
+
+- `send` = envio (loja → ERP). `receive` = recebimento (ERP → loja).
+- `status`: `ok`, `atrasado` ou `parado` (também aceita `running`, `delayed`, `stopped`, `error`).
+- `status` é opcional. Sem ele, o Monitorly decide pelo `lastAt`: até `REPLICATION_LATE_MINUTES` (padrão 15) sem sincronizar = funcionando; até `REPLICATION_STOPPED_MINUTES` (padrão 60) = atrasada; mais que isso = parada.
+- `pending` (itens esperando na fila) é opcional.
+- Qualquer outro campo é ignorado e **não** vai para o cliente (pode mandar mensagem de erro técnica sem medo).
+- Se a URL não responder, o painel mostra "Sem informação" (o erro fica só no log do Monitorly).
+- A resposta fica guardada por 1 minuto, para não sobrecarregar a replicação.
+
+**2. Ler de outro jeito** (direto do banco da replicação, por exemplo): criar uma classe em `backend/app/Replication/` que implemente `ReplicationSource` (função `fetch()` que devolve o formato acima) e escolher ela em `Replication::source()`.
+
 ## Ligar no sistema interno
 
 Toda a parte de clientes passa por um único ponto: `backend/app/Clients/ClientSource.php`.
@@ -250,6 +305,8 @@ backend/                       Laravel
   app/Servers/ServerWatch.php  regras de ataque do servidor principal (DDoS, força bruta, varredura...)
   resources/agent/             agente que roda no servidor do e-commerce
   app/Clients/ClientSource.php PONTO DE INTEGRAÇÃO com o sistema interno
+  app/ClientPanel/             dados do painel do cliente (API para o e-commerce em Http/Controllers/IntegrationController.php)
+  app/Replication/             status da replicação (e-commerce <-> ERP) para o painel do cliente; PONTO DE INTEGRAÇÃO em ReplicationSource.php
   app/Http/Controllers/        API do painel
   resources/views/             modelo do e-mail de alerta e do relatório PDF
   database/migrations/         estrutura do banco

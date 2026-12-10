@@ -26,6 +26,19 @@ return [
     'pagespeed_time' => env('PAGESPEED_TIME', '04:00'),          // horário da análise diária (fuso do servidor)
     'pagespeed_retention_days' => (int) env('PAGESPEED_RETENTION_DAYS', 365),
 
+    // Chave que o e-commerce usa para buscar o painel do cliente (vazio = integração desligada)
+    // Gerar: openssl rand -hex 32
+    'ecommerce_api_token' => env('ECOMMERCE_API_TOKEN'),
+
+    // Replicação (e-commerce <-> ERP), mostrada no painel do cliente.
+    // "mock" (dados fictícios) ou "http" (URL da replicação). Veja o README.
+    'replication_source' => env('REPLICATION_SOURCE', 'mock'),
+    'replication_source_url' => env('REPLICATION_SOURCE_URL'),
+    'replication_source_token' => env('REPLICATION_SOURCE_TOKEN'),
+    // Sem "status" na resposta: até X minutos sem sincronizar = ok; até Y = atrasado; mais que Y = parado
+    'replication_late_minutes' => (int) env('REPLICATION_LATE_MINUTES', 15),
+    'replication_stopped_minutes' => (int) env('REPLICATION_STOPPED_MINUTES', 60),
+
     // Alertas
     'discord_webhook_url' => env('DISCORD_WEBHOOK_URL'),
     'public_url' => rtrim(env('PUBLIC_URL', 'http://localhost:8080'), '/'),

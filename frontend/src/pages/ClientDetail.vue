@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { Pencil } from 'lucide-vue-next'
 import Card from '../components/Card.vue'
+import ClientPanel from '../components/ClientPanel.vue'
 import Empty from '../components/Empty.vue'
 import IncidentBadge from '../components/IncidentBadge.vue'
 import KV from '../components/KV.vue'
@@ -25,6 +26,7 @@ interface ClientDetail {
 const id = Number(useRoute().params.id)
 const { isAdmin } = useAuth()
 const { data, reload } = usePoll(() => api.get<ClientDetail>(`/clients/${id}`), 15000)
+const { data: panel } = usePoll(() => api.get<Record<string, unknown>>(`/clients/${id}/panel`), 60000)
 const editing = ref(false)
 const notes = ref('')
 const stat = (sid: number) => data.value?.stats30d.find((s) => s.store_id === sid)
@@ -82,6 +84,11 @@ async function save() {
         </table>
       </Card>
     </div>
+
+    <Card class="mt-6" title="Painel do cliente (como aparece no admin do e-commerce)">
+      <ClientPanel v-if="panel" :data="panel" :show-client="false" />
+      <Spinner v-else />
+    </Card>
 
     <Card class="mt-6" title="Incidentes recentes" body-class="">
       <Empty v-if="!data.incidents.length">Nenhum incidente.</Empty>
