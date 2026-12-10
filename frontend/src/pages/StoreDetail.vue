@@ -10,6 +10,7 @@ import PageHeader from '../components/PageHeader.vue'
 import ResponseChart from '../components/ResponseChart.vue'
 import Segmented from '../components/Segmented.vue'
 import SeverityBadge from '../components/SeverityBadge.vue'
+import SpeedCard from '../components/SpeedCard.vue'
 import Spinner from '../components/Spinner.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import StatusDot from '../components/StatusDot.vue'
@@ -123,6 +124,8 @@ const domainView = computed(() => {
         </Card>
       </div>
     </div>
+
+    <SpeedCard class="mt-6" :store-id="id" :url="s.url" />
 
     <div class="mt-6 grid gap-6 xl:grid-cols-2">
       <Card title="Incidentes relacionados" body-class="">

@@ -42,7 +42,7 @@ export interface Store {
   status_changed_at: string | null; source: 'sync' | 'manual'
   ssl_valid_from: string | null; ssl_valid_to: string | null; ssl_issuer: string | null; ssl_subject: string | null; ssl_error: string | null; ssl_checked_at: string | null
   domain_name: string | null; domain_expires_at: string | null; domain_registrar: string | null; domain_status: string | null; domain_checked_at: string | null
-  client_id: number; client_name: string; uptime_24h: number | string | null
+  client_id: number; client_name: string; uptime_24h: number | string | null; pagespeed_mobile?: number | null
 }
 
 export interface Incident {
@@ -73,4 +73,19 @@ export interface StoreStats {
   store_id: number; store_name: string; url: string; client_id: number; client_name: string; status: Status
   total_checks: number; offline_checks: number; unstable_checks: number; uptime_pct: number | string | null
   avg_ms: number | null; max_ms: number | null; incidents: number; downtime_seconds: number
+}
+
+export type SpeedLevel = 'good' | 'average' | 'poor' | 'unknown'
+export interface SpeedMetric { value: number; display: string | null; score: number | null }
+export interface SpeedSuggestion { id: string; title: string; description: string; link: string | null; display: string | null; savings_ms: number | null; savings_kb: number | null; score: number }
+export interface SpeedResult {
+  id: number; strategy: 'mobile' | 'desktop'; checked_at: string; score: number | null; level: SpeedLevel; error: string | null
+  metrics: Partial<Record<'lcp' | 'fcp' | 'tbt' | 'cls' | 'si', SpeedMetric>> | null
+  field: ({ overall: string | null; origin_fallback: boolean } & Partial<Record<'lcp' | 'inp' | 'cls', { value: number; category: string | null }>>) | null
+  suggestions: SpeedSuggestion[] | null
+}
+export interface SpeedInfo {
+  configured: boolean
+  latest: { mobile: SpeedResult | null; desktop: SpeedResult | null }
+  history: { strategy: 'mobile' | 'desktop'; checked_at: string; score: number }[]
 }

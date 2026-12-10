@@ -51,6 +51,11 @@ services:
     deploy:
       replicas: ${WORKER_REPLICAS:-2}
 
+  # Nota de velocidade (Google PageSpeed): fila separada, porque cada análise demora até 1 minuto
+  pagespeed:
+    <<: *backend
+    command: ["pagespeed"]
+
   # Agendador: coloca as lojas na fila, envia alertas, sincroniza clientes e limpa dados antigos
   scheduler:
     <<: *backend

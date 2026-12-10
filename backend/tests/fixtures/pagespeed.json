@@ -1,0 +1,196 @@
+{
+ "id": "https://loja.exemplo.com.br/",
+ "loadingExperience": {
+  "overall_category": "AVERAGE",
+  "origin_fallback": true,
+  "metrics": {
+   "LARGEST_CONTENTFUL_PAINT_MS": {
+    "percentile": 3100,
+    "category": "AVERAGE"
+   },
+   "INTERACTION_TO_NEXT_PAINT": {
+    "percentile": 180,
+    "category": "FAST"
+   },
+   "CUMULATIVE_LAYOUT_SHIFT_SCORE": {
+    "percentile": 12,
+    "category": "AVERAGE"
+   }
+  }
+ },
+ "lighthouseResult": {
+  "lighthouseVersion": "13.0.0",
+  "categories": {
+   "performance": {
+    "id": "performance",
+    "score": 0.43,
+    "auditRefs": [
+     {
+      "id": "first-contentful-paint",
+      "group": "metrics"
+     },
+     {
+      "id": "largest-contentful-paint",
+      "group": "metrics"
+     },
+     {
+      "id": "total-blocking-time",
+      "group": "metrics"
+     },
+     {
+      "id": "cumulative-layout-shift",
+      "group": "metrics"
+     },
+     {
+      "id": "speed-index",
+      "group": "metrics"
+     },
+     {
+      "id": "render-blocking-insight",
+      "group": "insights"
+     },
+     {
+      "id": "image-delivery-insight",
+      "group": "insights"
+     },
+     {
+      "id": "cache-insight",
+      "group": "insights"
+     },
+     {
+      "id": "font-display-insight",
+      "group": "insights"
+     },
+     {
+      "id": "unused-javascript",
+      "group": "diagnostics"
+     },
+     {
+      "id": "uses-text-compression",
+      "group": "load-opportunities"
+     },
+     {
+      "id": "mainthread-work-breakdown",
+      "group": "diagnostics"
+     }
+    ]
+   }
+  },
+  "audits": {
+   "first-contentful-paint": {
+    "id": "first-contentful-paint",
+    "title": "First Contentful Paint",
+    "score": 0.62,
+    "scoreDisplayMode": "numeric",
+    "numericValue": 2412.3,
+    "displayValue": "2,4 s"
+   },
+   "largest-contentful-paint": {
+    "id": "largest-contentful-paint",
+    "title": "Largest Contentful Paint",
+    "score": 0.21,
+    "scoreDisplayMode": "numeric",
+    "numericValue": 5310.8,
+    "displayValue": "5,3 s"
+   },
+   "total-blocking-time": {
+    "id": "total-blocking-time",
+    "title": "Total Blocking Time",
+    "score": 0.55,
+    "scoreDisplayMode": "numeric",
+    "numericValue": 480,
+    "displayValue": "480 ms"
+   },
+   "cumulative-layout-shift": {
+    "id": "cumulative-layout-shift",
+    "title": "Cumulative Layout Shift",
+    "score": 0.95,
+    "scoreDisplayMode": "numeric",
+    "numericValue": 0.04123,
+    "displayValue": "0,041"
+   },
+   "speed-index": {
+    "id": "speed-index",
+    "title": "Speed Index",
+    "score": 0.7,
+    "scoreDisplayMode": "numeric",
+    "numericValue": 4100,
+    "displayValue": "4,1 s"
+   },
+   "render-blocking-insight": {
+    "id": "render-blocking-insight",
+    "title": "Bloquear solicitações de renderização",
+    "description": "As solicitações estão bloqueando a renderização inicial da página. [Saiba mais](https://developer.chrome.com/docs/performance/insights/render-blocking)",
+    "score": 0,
+    "scoreDisplayMode": "metricSavings",
+    "metricSavings": {
+     "FCP": 1200,
+     "LCP": 1200
+    },
+    "details": {
+     "type": "opportunity"
+    }
+   },
+   "image-delivery-insight": {
+    "id": "image-delivery-insight",
+    "title": "Melhorar a entrega de imagens",
+    "description": "Reduza o tamanho das imagens. [Saiba mais](https://developer.chrome.com/docs/performance/insights/image-delivery)",
+    "score": 0,
+    "scoreDisplayMode": "metricSavings",
+    "metricSavings": {
+     "FCP": 0,
+     "LCP": 450
+    },
+    "details": {
+     "overallSavingsBytes": 845000
+    }
+   },
+   "cache-insight": {
+    "id": "cache-insight",
+    "title": "Use ciclos de vida eficientes de cache",
+    "description": "Um ciclo longo de cache acelera visitas repetidas.",
+    "score": 0.5,
+    "scoreDisplayMode": "metricSavings",
+    "displayValue": "Economia estimada de 120 KiB",
+    "details": {
+     "overallSavingsBytes": 122880
+    }
+   },
+   "font-display-insight": {
+    "id": "font-display-insight",
+    "title": "Exibição da fonte",
+    "description": "Fontes ok.",
+    "score": 1,
+    "scoreDisplayMode": "metricSavings"
+   },
+   "unused-javascript": {
+    "id": "unused-javascript",
+    "title": "Reduza o JavaScript não usado",
+    "description": "JS não usado.",
+    "score": 0.3,
+    "scoreDisplayMode": "metricSavings",
+    "details": {
+     "overallSavingsMs": 300,
+     "overallSavingsBytes": 204800
+    }
+   },
+   "uses-text-compression": {
+    "id": "uses-text-compression",
+    "title": "Ative a compressão de texto",
+    "description": "antiga oportunidade",
+    "score": 0,
+    "scoreDisplayMode": "metricSavings",
+    "details": {
+     "overallSavingsMs": 900
+    }
+   },
+   "mainthread-work-breakdown": {
+    "id": "mainthread-work-breakdown",
+    "title": "Minimize o trabalho da linha de execução principal",
+    "description": "x",
+    "score": null,
+    "scoreDisplayMode": "informative"
+   }
+  }
+ }
+}

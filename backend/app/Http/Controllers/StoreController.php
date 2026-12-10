@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\RunPageSpeed;
 use App\Monitor\DomainChecker;
 use App\Monitor\Ssrf;
+use App\PageSpeed\PageSpeed;
+use App\PageSpeed\PageSpeedClient;
 use App\Support\Audit;
 use App\Support\Fmt;
 use App\Support\Settings;
@@ -25,7 +28,8 @@ class StoreController
         return DB::select('
             SELECT s.id, s.name, s.url, s.status, s.status_reason, s.active, s.interval_minutes, s.last_check_at, s.last_response_ms,
               s.last_http_code, s.ssl_valid_to, s.domain_expires_at, s.source, c.id AS client_id, c.name AS client_name,
-              '.self::UPTIME_24H.' AS uptime_24h
+              '.self::UPTIME_24H.' AS uptime_24h,
+              (SELECT p.score FROM pagespeed_results p WHERE p.store_id=s.id AND p.strategy=\'mobile\' AND p.error IS NULL ORDER BY p.checked_at DESC LIMIT 1) AS pagespeed_mobile
             FROM stores s JOIN clients c ON c.id=s.client_id
             WHERE (?::text IS NULL OR s.status=?) AND (?::int IS NULL OR c.id=?)
               AND (?::text IS NULL OR s.name ILIKE ? OR s.url ILIKE ? OR c.name ILIKE ?)
@@ -70,6 +74,34 @@ class StoreController
             [$d['domain'], $d['expires_at'], $d['registrar'], $d['status'], $id]);
 
         return [...$d, 'checked_at' => now()->toIso8601String()];
+    }
+
+    /** Nota de velocidade: última análise (celular e computador) e histórico das notas. */
+    public function pagespeed(Request $request, int $id)
+    {
+        abort_unless(DB::table('stores')->where('id', $id)->exists(), 404, 'Loja não encontrada');
+        $days = min(max((int) $request->query('days', 90), 7), 365);
+
+        return [
+            'configured' => PageSpeedClient::configured(),
+            'latest' => PageSpeed::latest($id),
+            'history' => DB::select('SELECT strategy, checked_at, score FROM pagespeed_results
+                WHERE store_id=? AND score IS NOT NULL AND checked_at > now() - make_interval(days => ?) ORDER BY checked_at', [$id, $days]),
+        ];
+    }
+
+    /** Pede uma análise de velocidade agora (celular e computador). */
+    public function pagespeedRun(int $id)
+    {
+        abort_unless(DB::table('stores')->where('id', $id)->exists(), 404, 'Loja não encontrada');
+        abort_unless(PageSpeedClient::configured(), 400, 'Análise de velocidade desligada: falta a chave PAGESPEED_API_KEY no .env do servidor.');
+        $recent = DB::table('pagespeed_results')->where('store_id', $id)->where('checked_at', '>', now()->subMinutes(2))->exists();
+        abort_if($recent, 429, 'Esta loja acabou de ser analisada. Espere 2 minutos.');
+        RunPageSpeed::dispatch($id, 'mobile');
+        RunPageSpeed::dispatch($id, 'desktop');
+        Audit::log('pediu_analise_velocidade', 'store', $id);
+
+        return ['ok' => true];
     }
 
     /** Pede ao worker para verificar agora. */
