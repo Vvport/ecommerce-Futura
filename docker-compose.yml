@@ -1,0 +1,47 @@
+# Monitorly - sobe tudo com: docker compose up -d --build
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: monitorly
+      POSTGRES_USER: monitorly
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U monitorly"]
+      interval: 5s
+      retries: 10
+
+  # API do painel
+  api:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://monitorly:${DB_PASSWORD}@db:5432/monitorly
+    depends_on:
+      db: { condition: service_healthy }
+
+  # Worker: faz as verificações e manda os alertas, mesmo com o painel fechado
+  worker:
+    build: ./backend
+    command: ["node", "dist/worker.js"]
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://monitorly:${DB_PASSWORD}@db:5432/monitorly
+    depends_on:
+      db: { condition: service_healthy }
+
+  # Painel (site) + proxy para a API
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on: [api]
+
+volumes:
+  pgdata:
