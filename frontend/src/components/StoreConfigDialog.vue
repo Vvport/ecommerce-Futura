@@ -12,6 +12,7 @@ const form = reactive({
   interval_minutes: props.store.interval_minutes,
   timeout_ms: props.store.timeout_ms,
   slow_threshold_ms: props.store.slow_threshold_ms,
+  content_watch: props.store.content_watch ?? true,
 })
 const error = ref<Error | null>(null)
 const router = useRouter()
@@ -61,6 +62,10 @@ async function remove() {
         <div><label class="label">Lento acima de (ms)</label><input v-model.number="form.slow_threshold_ms" type="number" min="200" max="60000" class="input" /></div>
         <div><label class="label">Timeout (ms)</label><input v-model.number="form.timeout_ms" type="number" min="2000" max="60000" class="input" /></div>
       </div>
+      <label class="flex items-start gap-3 rounded-lg border border-line bg-panel-2 px-3 py-2.5 text-sm">
+        <input v-model="form.content_watch" type="checkbox" class="mt-0.5 h-4 w-4 accent-blue-500" />
+        <span>Alertar mudança estranha na página<span class="block text-xs text-muted">Desligue só se a página inicial desta loja muda demais sozinha.</span></span>
+      </label>
       <ErrorBox :error="error" />
       <div class="flex items-center justify-between gap-2">
         <button v-if="store.source === 'manual'" type="button" class="btn-danger" @click="remove">Excluir loja</button>

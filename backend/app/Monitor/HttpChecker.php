@@ -36,7 +36,7 @@ class HttpChecker
             }
 
             $remainingMs = max(1000, (int) (($deadline - microtime(true)) * 1000));
-            [$status, $location, $errno, $error] = $this->request($current, $u['host'], $u['port'], $ip, $remainingMs);
+            [$status, $location, $errno, $error, $body, $ctype] = $this->request($current, $u['host'], $u['port'], $ip, $remainingMs);
             $ms = (int) round((microtime(true) - $started) * 1000);
 
             if ($errno) {
@@ -71,18 +71,19 @@ class HttpChecker
                 $msg = "Página respondeu com erro $status";
             }
 
-            return new HttpResult(true, $status, $ms, $current, $redirects, $type, $msg);
+            return new HttpResult(true, $status, $ms, $current, $redirects, $type, $msg, $body, $ctype);
         }
 
         return new HttpResult(false, null, null, $current, $redirects, 'unknown', 'Erro desconhecido');
     }
 
-    /** @return array{0:int,1:?string,2:int,3:string} */
+    /** @return array{0:int,1:?string,2:int,3:string,4:string,5:?string} */
     private function request(string $url, string $host, int $port, string $ip, int $timeoutMs): array
     {
         $ch = curl_init($url);
         $location = null;
         $bytes = 0;
+        $body = '';
         $pinned = str_contains($ip, ':') ? "[$ip]" : $ip;
         curl_setopt_array($ch, [
             CURLOPT_FOLLOWLOCATION => false,
@@ -105,21 +106,27 @@ class HttpChecker
 
                 return strlen($line);
             },
-            CURLOPT_WRITEFUNCTION => function ($ch, $data) use (&$bytes) {
+            CURLOPT_ENCODING => '', // aceita gzip/br e devolve o HTML já descompactado
+            CURLOPT_WRITEFUNCTION => function ($ch, $data) use (&$bytes, &$body) {
                 $bytes += strlen($data);
+                if ($bytes > self::MAX_BODY) {
+                    return 0; // para de baixar páginas enormes
+                }
+                $body .= $data; // guardado para o alerta de mudança estranha na página
 
-                return $bytes > self::MAX_BODY ? 0 : strlen($data); // para de baixar páginas enormes
+                return strlen($data);
             },
         ]);
         curl_exec($ch);
         $errno = curl_errno($ch);
         $error = curl_error($ch);
         $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        $ctype = curl_getinfo($ch, CURLINFO_CONTENT_TYPE) ?: null;
         if ($errno === CURLE_WRITE_ERROR && $status > 0) {
             $errno = 0; // abortamos de propósito por causa do tamanho
         }
 
-        return [$status, $location, $errno, $error];
+        return [$status, $location, $errno, $error, $body, $ctype];
     }
 
     private function mapError(int $errno, string $error): array

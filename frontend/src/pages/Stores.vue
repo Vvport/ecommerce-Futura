@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Plus, Search } from 'lucide-vue-next'
+import { Plus, Search, ShieldAlert } from 'lucide-vue-next'
 import Card from '../components/Card.vue'
 import Empty from '../components/Empty.vue'
 import NewStoreDialog from '../components/NewStoreDialog.vue'
@@ -59,6 +59,9 @@ const { data, loading } = usePoll(() => api.get<Store[]>(`/stores${qs({ status: 
           <td class="td max-w-[320px]">
             <RouterLink :to="`/lojas/${s.id}`" class="block truncate font-medium text-white hover:text-blue-300">{{ s.name }}</RouterLink>
             <div class="truncate text-xs text-muted">{{ s.url }}</div>
+            <div v-if="s.content_alert" class="mt-0.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px]" :class="s.content_alert === 'suspicious' ? 'bg-bad/15 text-red-300' : 'bg-warn/10 text-yellow-300'">
+              <ShieldAlert class="h-3 w-3" /> {{ s.content_alert === 'suspicious' ? 'Possível invasão' : 'Página mudou' }}
+            </div>
             <div v-if="s.status !== 'online' && s.status_reason" class="mt-0.5 truncate text-xs text-yellow-200/70">{{ s.status_reason }}</div>
           </td>
           <td class="td"><RouterLink :to="`/clientes/${s.client_id}`" class="text-slate-300 hover:text-blue-300">{{ s.client_name }}</RouterLink></td>

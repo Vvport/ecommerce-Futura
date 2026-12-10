@@ -11,7 +11,7 @@ import { usePoll } from '../lib/usePoll'
 
 interface Settings {
   retries: number; retryDelaySeconds: number; alertCooldownMinutes: number; sslWarningDays: number
-  domainWarningDays: number; recurringThreshold: number; discordTypes: string[]
+  domainWarningDays: number; recurringThreshold: number; contentChangePercent: number; ddosMinRpm: number; ddosMultiplier: number; ipFloodRpm: number; loginPerIpRpm: number; scanPerIp: number; serverSilentMinutes: number; discordTypes: string[]
 }
 interface SettingsResp { settings: Settings; alertTypes: { type: string; label: string }[]; channels: { email: boolean; discord: boolean }; clientSource: string }
 interface AlertRow { id: number; type: string; title: string; status: string; attempts: number; last_error: string | null; created_at: string }
@@ -48,13 +48,20 @@ async function test(channel: 'email' | 'discord') {
   } catch (e) { testError.value = e as Error } finally { testing.value = false }
 }
 
-const numbers: { key: keyof Settings; label: string; hint: string; min: number; max: number; group: 'mon' | 'alert' }[] = [
+const numbers: { key: keyof Settings; label: string; hint: string; min: number; max: number; group: 'mon' | 'alert' | 'server' }[] = [
   { key: 'retries', label: 'Tentativas extras antes de dar offline', hint: 'Evita falso positivo: só marca offline se falhar todas.', min: 0, max: 5, group: 'mon' },
   { key: 'retryDelaySeconds', label: 'Espera entre tentativas (segundos)', hint: 'Tempo entre uma tentativa e outra.', min: 1, max: 60, group: 'mon' },
   { key: 'sslWarningDays', label: 'Avisar SSL com antecedência (dias)', hint: 'Alerta quando o certificado estiver perto de vencer.', min: 1, max: 90, group: 'mon' },
   { key: 'domainWarningDays', label: 'Avisar domínio com antecedência (dias)', hint: 'Alerta quando o domínio estiver perto de vencer.', min: 1, max: 180, group: 'mon' },
   { key: 'alertCooldownMinutes', label: 'Agrupar alertas repetidos (minutos)', hint: 'O mesmo alerta da mesma loja não é repetido dentro desse tempo.', min: 1, max: 1440, group: 'alert' },
   { key: 'recurringThreshold', label: 'Falhas recorrentes a partir de', hint: 'Quantidade de incidentes em 24h para avisar falha recorrente.', min: 2, max: 50, group: 'alert' },
+  { key: 'contentChangePercent', label: 'Mudança estranha: % do texto que muda', hint: 'Avisa quando essa parte do texto da página inicial muda de uma vez. Script de domínio novo sempre avisa.', min: 10, max: 95, group: 'alert' },
+  { key: 'ddosMinRpm', label: 'DDoS: a partir de (acessos/min)', hint: 'Mínimo de acessos por minuto para considerar ataque.', min: 50, max: 1000000, group: 'server' },
+  { key: 'ddosMultiplier', label: 'DDoS: vezes acima do normal', hint: 'E quantas vezes acima da média das últimas 24h.', min: 2, max: 100, group: 'server' },
+  { key: 'ipFloodRpm', label: 'Um IP: acessos/min exagerados', hint: 'Avisa quando um único IP passa disso.', min: 10, max: 100000, group: 'server' },
+  { key: 'loginPerIpRpm', label: 'Força bruta: logins/min por IP', hint: 'Tentativas de login por minuto de um mesmo IP.', min: 2, max: 1000, group: 'server' },
+  { key: 'scanPerIp', label: 'Varredura: pedidos suspeitos por IP', hint: 'Pedidos tipo .env, wp-login, SQL injection por minuto.', min: 2, max: 10000, group: 'server' },
+  { key: 'serverSilentMinutes', label: 'Agente sem sinal (minutos)', hint: 'Avisa se o servidor parar de mandar dados.', min: 2, max: 120, group: 'server' },
 ]
 </script>
 
@@ -100,6 +107,16 @@ const numbers: { key: keyof Settings; label: string; hint: string; min: number; 
             </label>
           </div>
           <p class="mt-2 text-xs text-muted">Quem recebe cada alerta por e-mail é definido em Funcionários.</p>
+        </div>
+      </Card>
+
+      <Card title="Servidor principal (agente)">
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div v-for="n in numbers.filter((x) => x.group === 'server')" :key="n.key">
+            <label class="label">{{ n.label }}</label>
+            <input v-model.number="(s[n.key] as number)" type="number" class="input" :min="n.min" :max="n.max" />
+            <p class="mt-1 text-[11px] text-muted">{{ n.hint }}</p>
+          </div>
         </div>
       </Card>
 

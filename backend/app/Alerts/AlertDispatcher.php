@@ -31,6 +31,10 @@ class AlertDispatcher
             return "$base/incidentes/{$a->incident_id}";
         }
 
+        if (! empty($a->server_id)) {
+            return "$base/servidores/{$a->server_id}";
+        }
+
         return $a->store_id ? "$base/lojas/{$a->store_id}" : $base;
     }
 
@@ -39,7 +43,7 @@ class AlertDispatcher
         $pending = DB::select(<<<'SQL'
             UPDATE alerts SET attempts = attempts + 1
             WHERE id IN (SELECT id FROM alerts WHERE status='pending' ORDER BY created_at LIMIT 50 FOR UPDATE SKIP LOCKED)
-            RETURNING id, type, title, message, level, store_id, incident_id, attempts, discord_done, email_done
+            RETURNING id, type, title, message, level, store_id, incident_id, server_id, attempts, discord_done, email_done
         SQL);
         if (! $pending) {
             return 0;

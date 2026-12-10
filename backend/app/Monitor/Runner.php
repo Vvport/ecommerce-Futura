@@ -6,6 +6,7 @@ use App\Alerts\AlertQueue;
 use App\Support\Fmt;
 use App\Support\Settings;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /** Executa a verificação de uma loja e cuida de status, incidentes, atividades e alertas. */
 class Runner
@@ -16,6 +17,7 @@ class Runner
         private HttpChecker $http = new HttpChecker,
         private SslChecker $ssl = new SslChecker,
         private DomainChecker $domain = new DomainChecker,
+        private ContentWatch $content = new ContentWatch,
     ) {
     }
 
@@ -38,6 +40,11 @@ class Runner
         $last = end($attempts);
         $c = Classifier::classify($attempts, $store->url, $store->slow_threshold_ms);
         $this->saveResult($store, $c, $last, count($attempts));
+        try {
+            $this->content->inspect($store, $last);
+        } catch (\Throwable $e) {
+            Log::warning('falha ao comparar a página', ['store' => $store->id, 'error' => $e->getMessage()]);
+        }
 
         return ['classification' => $c, 'result' => $last, 'attempts' => count($attempts)];
     }

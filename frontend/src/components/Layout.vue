@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
-import { AlertTriangle, BarChart3, Building2, ChevronRight, Globe, LayoutDashboard, LogOut, Menu, ScrollText, Settings, UserCircle, Users, X } from 'lucide-vue-next'
+import { AlertTriangle, BarChart3, Building2, Server, ChevronRight, Globe, LayoutDashboard, LogOut, Menu, ScrollText, Settings, UserCircle, Users, X } from 'lucide-vue-next'
 import Logo from './Logo.vue'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
@@ -11,13 +11,14 @@ import { usePoll } from '../lib/usePoll'
 const { user, isAdmin, logout } = useAuth()
 const open = ref(false)
 const route = useRoute()
-const { data: summary } = usePoll(() => api.get<{ active_incidents: number; offline: number }>('/dashboard/summary'), 15000)
+const { data: summary } = usePoll(() => api.get<{ active_incidents: number; offline: number; servers_alert: number }>('/dashboard/summary'), 15000)
 
 const nav = computed(() => [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, exact: true },
   { to: '/lojas', label: 'Lojas', icon: Globe, badge: summary.value?.offline ? { n: summary.value.offline, c: 'bg-bad' } : null },
   { to: '/clientes', label: 'Clientes', icon: Building2 },
   { to: '/incidentes', label: 'Incidentes', icon: AlertTriangle, badge: summary.value?.active_incidents ? { n: summary.value.active_incidents, c: 'bg-brand-strong' } : null },
+  { to: '/servidores', label: 'Servidores', icon: Server, badge: summary.value?.servers_alert ? { n: summary.value.servers_alert, c: 'bg-bad' } : null },
   { to: '/relatorios', label: 'Histórico e relatórios', icon: BarChart3 },
 ])
 const adminNav = [

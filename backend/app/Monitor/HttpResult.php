@@ -12,6 +12,8 @@ class HttpResult
         public array $redirects = [],
         public ?string $errorType = null,
         public ?string $errorMessage = null,
+        public string $body = '',              // HTML da página (até 2 MB), usado para detectar mudanças
+        public ?string $contentType = null,
     ) {
     }
 

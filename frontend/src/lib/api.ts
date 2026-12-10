@@ -43,6 +43,7 @@ export interface Store {
   ssl_valid_from: string | null; ssl_valid_to: string | null; ssl_issuer: string | null; ssl_subject: string | null; ssl_error: string | null; ssl_checked_at: string | null
   domain_name: string | null; domain_expires_at: string | null; domain_registrar: string | null; domain_status: string | null; domain_checked_at: string | null
   client_id: number; client_name: string; uptime_24h: number | string | null; pagespeed_mobile?: number | null
+  content_watch?: boolean; content_alert?: 'suspicious' | 'changed' | null
 }
 
 export interface Incident {
@@ -89,3 +90,35 @@ export interface SpeedInfo {
   latest: { mobile: SpeedResult | null; desktop: SpeedResult | null }
   history: { strategy: 'mobile' | 'desktop'; checked_at: string; score: number }[]
 }
+
+export interface ContentChange {
+  id: number; status: 'aberta' | 'aceita' | 'normalizada'; suspicious: boolean
+  reasons: { type: string; text: string }[]; new_domains: string[]; change_percent: number | null
+  detected_at: string; last_seen_at: string; seen_count: number; resolved_at: string | null; resolved_by_name: string | null
+  before_title: string | null; after_title: string | null; before_words: number | null; after_words: number | null
+}
+export interface ContentInfo {
+  enabled: boolean; threshold: number
+  baseline: { title: string; word_count: number; domains: string[]; captured_at: string; updated_at: string | null; accepted_by_name: string | null } | null
+  open: ContentChange | null
+  history: ContentChange[]
+}
+
+export type ServerStatus = 'unknown' | 'ok' | 'warning' | 'attack' | 'silent'
+export interface IpCount { ip: string; count: number }
+export interface ServerReport {
+  received_at: string; window_seconds: number; requests: number; rpm: number; unique_ips: number
+  s2xx: number; s3xx: number; s4xx: number; s5xx: number; login_posts: number; scans: number
+  load1: number | null; cpus: number | null; mem_used_pct: number | null; disk_used_pct: number | null; connections: number | null; syn_recv: number | null
+  top_ips?: IpCount[]; login_top?: IpCount[]; scan_top?: IpCount[]; scan_examples?: string[]; log_errors?: string[]
+}
+export interface ServerItem {
+  id: number; name: string; active: boolean; status: ServerStatus; status_reason: string | null; hostname: string | null
+  last_report_at: string | null; agent_version: string | null; last: ServerReport | null; open_findings: number
+}
+export interface ServerFinding {
+  id: number; kind: string; label: string; level: 'warning' | 'critical'; message: string; details: Record<string, unknown> | null
+  started_at: string; last_seen_at: string; ended_at: string | null; seen_count: number
+}
+export interface ServerDetail extends Omit<ServerItem, 'last' | 'open_findings'> { last_ip: string | null; created_at: string; last: ServerReport | null; findings: ServerFinding[] }
+export interface ServerPoint { time: string; rpm: number; max_rpm: number; unique_ips: number; s5xx: number; login_posts: number; scans: number; load1: number | null; cpus: number | null }
