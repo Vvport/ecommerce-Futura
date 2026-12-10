@@ -1,0 +1,60 @@
+[
+  {
+    "externalId": "CLI-1001", "internalCode": "FUT-0001", "name": "Moda Bella Boutique",
+    "email": "contato@modabella.exemplo.com.br", "phone": "(11) 4002-1001", "status": "ativo",
+    "notes": "Cliente desde 2021. Plano de manutenção premium.",
+    "stores": [
+      { "externalId": "LOJ-1", "name": "Moda Bella - Loja principal", "url": "https://www.example.com", "intervalMinutes": 1 },
+      { "externalId": "LOJ-2", "name": "Moda Bella - Outlet", "url": "https://example.org", "intervalMinutes": 5 }
+    ]
+  },
+  {
+    "externalId": "CLI-1002", "internalCode": "FUT-0002", "name": "TechParts Brasil",
+    "email": "ti@techparts.exemplo.com.br", "phone": "(41) 3030-2002", "status": "ativo",
+    "notes": "Servidor dedicado. Picos de acesso na Black Friday.",
+    "stores": [
+      { "externalId": "LOJ-3", "name": "TechParts - Loja", "url": "https://httpbin.org/delay/4", "intervalMinutes": 3, "slowThresholdMs": 3000 }
+    ]
+  },
+  {
+    "externalId": "CLI-1003", "internalCode": "FUT-0003", "name": "Pet Feliz Shop",
+    "email": "suporte@petfeliz.exemplo.com.br", "phone": "(21) 2525-3003", "status": "ativo",
+    "notes": "Hospedagem em servidor compartilhado. Já teve quedas por falta de memória.",
+    "stores": [
+      { "externalId": "LOJ-4", "name": "Pet Feliz - Loja", "url": "https://httpbin.org/status/503", "intervalMinutes": 5 }
+    ]
+  },
+  {
+    "externalId": "CLI-1004", "internalCode": "FUT-0004", "name": "Casa & Decor Express",
+    "email": "loja@casadecor.exemplo.com.br", "phone": "(31) 3131-4004", "status": "ativo",
+    "notes": "Certificado SSL gerenciado pelo cliente.",
+    "stores": [
+      { "externalId": "LOJ-5", "name": "Casa & Decor - Loja", "url": "https://expired.badssl.com", "intervalMinutes": 10 }
+    ]
+  },
+  {
+    "externalId": "CLI-1005", "internalCode": "FUT-0005", "name": "Sabor da Fazenda",
+    "email": "vendas@sabordafazenda.exemplo.com.br", "phone": "(62) 3262-5005", "status": "inadimplente",
+    "notes": "Domínio em processo de transferência.",
+    "stores": [
+      { "externalId": "LOJ-6", "name": "Sabor da Fazenda - Loja", "url": "https://loja-sabordafazenda-ficticia.com.br", "intervalMinutes": 10 }
+    ]
+  },
+  {
+    "externalId": "CLI-1006", "internalCode": "FUT-0006", "name": "Esporte Total",
+    "email": "ecommerce@esportetotal.exemplo.com.br", "phone": "(51) 3051-6006", "status": "ativo",
+    "notes": "Migrou de plataforma em 2025.",
+    "stores": [
+      { "externalId": "LOJ-7", "name": "Esporte Total - Loja", "url": "https://www.wikipedia.org", "intervalMinutes": 3 },
+      { "externalId": "LOJ-8", "name": "Esporte Total - Atacado", "url": "https://httpbin.org/redirect-to?url=https%3A%2F%2Fexample.com", "intervalMinutes": 10 }
+    ]
+  },
+  {
+    "externalId": "CLI-0001", "internalCode": "FUT-INT", "name": "Futura Sistemas (interno)",
+    "email": "suporte@futurasistemas.com.br", "phone": "", "status": "ativo",
+    "notes": "Site institucional da própria empresa.",
+    "stores": [
+      { "externalId": "LOJ-9", "name": "Site Futura Sistemas", "url": "https://www.futurasistemas.com.br", "intervalMinutes": 5 }
+    ]
+  }
+]
