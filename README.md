@@ -25,6 +25,8 @@ Feito na mesma linha do e-commerce da empresa: **PHP (Laravel)** no servidor e *
 - **Alerta de mudança estranha**: avisa quando a página inicial da loja muda do nada, o que pode ser invasão ou erro de deploy.
   Avisa como **possível invasão** (vermelho) quando aparece código carregado de um domínio de fora que a loja não usava, e como **página mudou** (amarelo) quando o título muda, a página fica quase vazia ou boa parte do texto muda de uma vez.
   Aparece na página da loja, com o botão **Aceitar mudança como nova base**, e na lista de lojas. Veja [Mudança estranha na página](#mudança-estranha-na-página).
+- **Servidor principal (ataques)**: um agente pequeno instalado no servidor do e-commerce lê os acessos do Nginx/Apache a cada minuto e avisa de **DDoS**, **IP acessando demais**, **força bruta no login**, **varredura procurando falhas** (.env, wp-login, SQL injection), **muitos erros 5xx**, **SYN flood**, **CPU/memória/disco no limite** e **servidor sem sinal**.
+  Tela **Servidores** com gráfico de acessos, IPs que mais acessam e histórico. Veja [Servidor principal](#servidor-principal-ataques).
 
 ### Como ele decide o status
 
@@ -130,6 +132,36 @@ Não precisa configurar nada. Funciona junto com a verificação normal, usando 
 - Lojas cuja página inicial muda demais sozinha podem ter o alerta desligado em **Configurar** na página da loja.
 - Lojas feitas só em JavaScript (a página chega quase sem texto) só recebem o alerta de domínio novo e de título.
 
+### Servidor principal (ataques)
+
+De fora não dá para saber se é ataque, só que o site ficou lento. Por isso existe um **agente**: um arquivo PHP que roda no servidor do e-commerce pelo cron, a cada minuto.
+
+**Instalar:**
+
+1. No Monitorly, entre em **Servidores → Adicionar servidor** (precisa ser administrador).
+2. Aparecem o token e os comandos prontos (escolha Nginx ou Apache). Copie e rode no servidor do e-commerce como root.
+3. Em até 2 minutos o servidor aparece com os números.
+
+Precisa de PHP 7.4 ou mais novo no servidor (o e-commerce já usa) e que o servidor consiga acessar o endereço do Monitorly (`PUBLIC_URL`).
+O log precisa estar no formato padrão (`combined`), que é o padrão do Nginx e do Apache. Se o log estiver em outro lugar, mude `access_logs` no `/opt/monitorly-agent/agent.ini` (pode ter vários, separados por vírgula).
+
+**O que o agente manda:** só contagens (acessos, IPs diferentes, erros, tentativas de login, pedidos suspeitos), os 10 IPs que mais acessaram e uso de CPU, memória, disco e conexões. **Não** manda o log inteiro nem dados de clientes. Teste com `php monitorly-agent.php --dry-run`, que mostra o que seria enviado.
+
+**O que dispara alerta** (limites mudam em **Configurações → Servidor principal**):
+
+| Alerta | Quando |
+|---|---|
+| Possível ataque DDoS | acessos/min acima de 600 **e** 5 vezes acima da média das últimas 24h |
+| IP acessando demais | um IP com mais de 120 acessos/min |
+| Força bruta no login | um IP com 10+ tentativas de login (POST em /login, /admin, /minha-conta...) por minuto |
+| Varredura procurando falhas | um IP com 15+ pedidos tipo `.env`, `.git`, `wp-login`, `phpmyadmin`, `union select`, `../` |
+| Muitos erros 5xx | 20% ou mais dos acessos com erro do servidor |
+| SYN flood | 100+ conexões presas em SYN_RECV |
+| Sobrecarregado / disco | carga 2x o número de CPUs, memória 95%+, disco 90%+ |
+| Sem sinal | agente sem mandar dados por 5 minutos (servidor caiu, travou ou o cron parou) |
+
+Cada alerta vai por e-mail e Discord **uma vez** quando começa, e fecha sozinho 5 minutos depois que para. O Monitorly **avisa**, não bloqueia: para bloquear um IP use o firewall do servidor (ex.: `ufw deny from IP`) ou o Cloudflare.
+
 ## Ligar no sistema interno
 
 Toda a parte de clientes passa por um único ponto: `backend/app/Clients/ClientSource.php`.
@@ -215,6 +247,8 @@ backend/                       Laravel
   app/Console/Commands/        agendador: enfileirar verificações, enviar alertas, sincronizar, limpar
   app/PageSpeed/               nota de velocidade (Google PageSpeed Insights)
   app/Alerts/                  fila e envio de alertas (e-mail e Discord)
+  app/Servers/ServerWatch.php  regras de ataque do servidor principal (DDoS, força bruta, varredura...)
+  resources/agent/             agente que roda no servidor do e-commerce
   app/Clients/ClientSource.php PONTO DE INTEGRAÇÃO com o sistema interno
   app/Http/Controllers/        API do painel
   resources/views/             modelo do e-mail de alerta e do relatório PDF

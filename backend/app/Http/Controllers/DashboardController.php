@@ -20,6 +20,7 @@ class DashboardController
               (SELECT count(*) FROM stores WHERE active AND status='unstable')::int AS unstable,
               (SELECT count(*) FROM stores WHERE active AND status='unknown')::int AS unknown,
               (SELECT count(*) FROM incidents WHERE status <> 'resolvido' OR recovered_at IS NULL)::int AS active_incidents,
+              (SELECT count(*) FROM servers WHERE active AND status IN ('attack','silent'))::int AS servers_alert,
               (SELECT round(100.0 * count(*) FILTER (WHERE status <> 'offline') / NULLIF(count(*),0), 2)::float FROM checks WHERE checked_at > now() - interval '24 hours') AS availability_24h,
               (SELECT round(avg(response_ms) FILTER (WHERE status <> 'offline'))::int FROM checks WHERE checked_at > now() - interval '24 hours') AS avg_response_ms_24h
         SQL);

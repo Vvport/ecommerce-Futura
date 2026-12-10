@@ -103,3 +103,22 @@ export interface ContentInfo {
   open: ContentChange | null
   history: ContentChange[]
 }
+
+export type ServerStatus = 'unknown' | 'ok' | 'warning' | 'attack' | 'silent'
+export interface IpCount { ip: string; count: number }
+export interface ServerReport {
+  received_at: string; window_seconds: number; requests: number; rpm: number; unique_ips: number
+  s2xx: number; s3xx: number; s4xx: number; s5xx: number; login_posts: number; scans: number
+  load1: number | null; cpus: number | null; mem_used_pct: number | null; disk_used_pct: number | null; connections: number | null; syn_recv: number | null
+  top_ips?: IpCount[]; login_top?: IpCount[]; scan_top?: IpCount[]; scan_examples?: string[]; log_errors?: string[]
+}
+export interface ServerItem {
+  id: number; name: string; active: boolean; status: ServerStatus; status_reason: string | null; hostname: string | null
+  last_report_at: string | null; agent_version: string | null; last: ServerReport | null; open_findings: number
+}
+export interface ServerFinding {
+  id: number; kind: string; label: string; level: 'warning' | 'critical'; message: string; details: Record<string, unknown> | null
+  started_at: string; last_seen_at: string; ended_at: string | null; seen_count: number
+}
+export interface ServerDetail extends Omit<ServerItem, 'last' | 'open_findings'> { last_ip: string | null; created_at: string; last: ServerReport | null; findings: ServerFinding[] }
+export interface ServerPoint { time: string; rpm: number; max_rpm: number; unique_ips: number; s5xx: number; login_posts: number; scans: number; load1: number | null; cpus: number | null }

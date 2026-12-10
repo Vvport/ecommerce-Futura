@@ -15,6 +15,7 @@ class Settings
         'recurring_failures' => 'Falhas recorrentes',
         'critical_incident' => 'Incidente crítico',
         'content_change' => 'Mudança estranha na página (possível invasão)',
+        'server_attack' => 'Ataque ou problema no servidor (DDoS, força bruta, varredura)',
     ];
 
     public const DEFAULTS = [
@@ -25,7 +26,14 @@ class Settings
         'domainWarningDays' => 30,
         'recurringThreshold' => 3,      // incidentes em 24h que contam como "falhas recorrentes"
         'contentChangePercent' => 50,   // % do texto da página que precisa mudar de uma vez para alertar
-        'discordTypes' => ['offline', 'recovered', 'slow', 'ssl_expiring', 'recurring_failures', 'critical_incident', 'content_change'],
+        // Servidor principal (agente)
+        'ddosMinRpm' => 600,            // acessos por minuto mínimos para considerar DDoS
+        'ddosMultiplier' => 5,          // ... e quantas vezes acima do normal das últimas 24h
+        'ipFloodRpm' => 120,            // acessos por minuto de UM IP que já é exagero
+        'loginPerIpRpm' => 10,          // tentativas de login por minuto de um IP (força bruta)
+        'scanPerIp' => 15,              // pedidos de varredura/ataque de um IP numa rodada
+        'serverSilentMinutes' => 5,     // agente sem mandar dados por esse tempo = alerta
+        'discordTypes' => ['offline', 'recovered', 'slow', 'ssl_expiring', 'recurring_failures', 'critical_incident', 'content_change', 'server_attack'],
     ];
 
     public const RULES = [
@@ -36,8 +44,14 @@ class Settings
         'domainWarningDays' => 'required|integer|min:1|max:180',
         'recurringThreshold' => 'required|integer|min:2|max:50',
         'contentChangePercent' => 'required|integer|min:10|max:95',
+        'ddosMinRpm' => 'required|integer|min:50|max:1000000',
+        'ddosMultiplier' => 'required|integer|min:2|max:100',
+        'ipFloodRpm' => 'required|integer|min:10|max:100000',
+        'loginPerIpRpm' => 'required|integer|min:2|max:1000',
+        'scanPerIp' => 'required|integer|min:2|max:10000',
+        'serverSilentMinutes' => 'required|integer|min:2|max:120',
         'discordTypes' => 'present|array',
-        'discordTypes.*' => 'in:offline,recovered,slow,ssl_expiring,recurring_failures,critical_incident,content_change',
+        'discordTypes.*' => 'in:offline,recovered,slow,ssl_expiring,recurring_failures,critical_incident,content_change,server_attack',
     ];
 
     public static function all(): array

@@ -11,7 +11,7 @@ class AlertQueue
     /**
      * @param  string  $dedupeKey  o mesmo alerta com a mesma chave não é repetido dentro da janela (agrupamento)
      */
-    public static function push(string $type, string $title, string $message, string $level, string $dedupeKey, ?int $storeId = null, ?int $incidentId = null, ?int $cooldownMinutes = null): bool
+    public static function push(string $type, string $title, string $message, string $level, string $dedupeKey, ?int $storeId = null, ?int $incidentId = null, ?int $cooldownMinutes = null, ?int $serverId = null): bool
     {
         $cooldown = $cooldownMinutes ?? Settings::get('alertCooldownMinutes');
         $recent = DB::selectOne(
@@ -22,7 +22,7 @@ class AlertQueue
             return false;
         }
         DB::table('alerts')->insert([
-            'type' => $type, 'store_id' => $storeId, 'incident_id' => $incidentId, 'dedupe_key' => $dedupeKey,
+            'type' => $type, 'store_id' => $storeId, 'server_id' => $serverId, 'incident_id' => $incidentId, 'dedupe_key' => $dedupeKey,
             'title' => $title, 'message' => $message, 'level' => $level,
         ]);
 

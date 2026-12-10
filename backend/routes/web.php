@@ -1,11 +1,13 @@
 <?php
 
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AgentController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\IncidentController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\ServerController;
 use App\Http\Controllers\StoreController;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -16,6 +18,10 @@ use Illuminate\Support\Facades\Route;
  */
 Route::prefix('api')->middleware('throttle:api')->group(function () {
     Route::get('health', fn () => ['ok' => (bool) DB::selectOne('SELECT 1 AS ok')->ok]);
+
+    // Agente do servidor (autenticado pelo token, sem sessão)
+    Route::post('agent/report', [AgentController::class, 'report'])->middleware('throttle:agent');
+    Route::get('agent/script', [AgentController::class, 'script']);
 
     Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
     Route::post('auth/logout', [AuthController::class, 'logout']);
@@ -43,6 +49,10 @@ Route::prefix('api')->middleware('throttle:api')->group(function () {
         Route::post('stores/{id}/content/{changeId}/accept', [StoreController::class, 'contentAccept'])->whereNumber(['id', 'changeId']);
         Route::post('stores/{id}/check-now', [StoreController::class, 'checkNow'])->whereNumber('id');
 
+        Route::get('servers', [ServerController::class, 'index']);
+        Route::get('servers/{id}', [ServerController::class, 'show'])->whereNumber('id');
+        Route::get('servers/{id}/series', [ServerController::class, 'series'])->whereNumber('id');
+
         Route::get('incidents', [IncidentController::class, 'index']);
         Route::get('incidents/{id}', [IncidentController::class, 'show'])->whereNumber('id');
         Route::patch('incidents/{id}', [IncidentController::class, 'update'])->whereNumber('id');
@@ -61,6 +71,11 @@ Route::prefix('api')->middleware('throttle:api')->group(function () {
             Route::post('stores', [StoreController::class, 'store']);
             Route::patch('stores/{id}', [StoreController::class, 'update'])->whereNumber('id');
             Route::delete('stores/{id}', [StoreController::class, 'destroy'])->whereNumber('id');
+
+            Route::post('servers', [ServerController::class, 'store']);
+            Route::patch('servers/{id}', [ServerController::class, 'update'])->whereNumber('id');
+            Route::post('servers/{id}/token', [ServerController::class, 'token'])->whereNumber('id');
+            Route::delete('servers/{id}', [ServerController::class, 'destroy'])->whereNumber('id');
 
             Route::get('admin/users', [AdminController::class, 'users']);
             Route::post('admin/users', [AdminController::class, 'createUser']);

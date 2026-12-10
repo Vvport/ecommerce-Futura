@@ -15,6 +15,8 @@ export const router = createRouter({
     { path: '/clientes/:id', component: () => import('./pages/ClientDetail.vue') },
     { path: '/incidentes', component: () => import('./pages/Incidents.vue') },
     { path: '/incidentes/:id', component: () => import('./pages/IncidentDetail.vue') },
+    { path: '/servidores', component: () => import('./pages/Servers.vue') },
+    { path: '/servidores/:id', component: () => import('./pages/ServerDetail.vue') },
     { path: '/relatorios', component: () => import('./pages/Reports.vue') },
     { path: '/conta', component: Account },
     { path: '/funcionarios', component: () => import('./pages/Team.vue'), meta: admin },

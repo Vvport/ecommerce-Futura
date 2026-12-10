@@ -19,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
         then: function () {
             RateLimiter::for('api', fn (Request $r) => Limit::perMinute(600)->by($r->user()?->id ?: $r->ip()));
+            RateLimiter::for('agent', fn (Request $r) => Limit::perMinute(30)->by(hash('sha256', (string) $r->bearerToken())));
             // limite de tentativas de login (força bruta)
             RateLimiter::for('login', fn (Request $r) => Limit::perMinutes(15, 10)->by($r->ip())->response(
                 fn () => response()->json(['error' => 'Muitas tentativas. Aguarde 15 minutos.'], 429),
@@ -27,6 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trustProxies(at: '*'); // atrás do nginx
+        $middleware->validateCsrfTokens(except: ['api/agent/*']); // o agente usa token, não sessão
         $middleware->alias(['role' => EnsureRole::class, 'active' => EnsureActive::class]);
         $middleware->redirectGuestsTo(fn () => null);
     })
