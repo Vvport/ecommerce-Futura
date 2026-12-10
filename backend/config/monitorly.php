@@ -39,6 +39,10 @@ return [
     'replication_late_minutes' => (int) env('REPLICATION_LATE_MINUTES', 15),
     'replication_stopped_minutes' => (int) env('REPLICATION_STOPPED_MINUTES', 60),
 
+    // Aviso de vencimento do SSL (para a equipe): uma mensagem por dia com PDF, só nos marcos
+    'expiry_report_time' => env('EXPIRY_REPORT_TIME', '08:00'),     // horário de Brasília
+    'expiry_milestones' => env('EXPIRY_MILESTONES', '30,15,7'),     // dias antes; vencido sempre avisa
+
     // Alertas
     'discord_webhook_url' => env('DISCORD_WEBHOOK_URL'),
     'public_url' => rtrim(env('PUBLIC_URL', 'http://localhost:8080'), '/'),
