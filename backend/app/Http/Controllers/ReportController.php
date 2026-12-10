@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Monitor\Classifier;
+use App\PageSpeed\PageSpeed;
 use App\Support\Audit;
 use App\Support\Fmt;
 use App\Support\Stats;
@@ -107,6 +108,7 @@ class ReportController
             'by' => $request->user()->name,
             'labels' => Classifier::LABELS + ['ssl_expiring' => 'SSL perto de vencer'],
             'statusPt' => IncidentController::STATUS,
+            'speed' => PageSpeed::latestScores(array_map(fn ($s) => $s->store_id, $report['stores'])),
         ])->setPaper('a4');
 
         return $pdf->download('relatorio-'.Str::slug($client->name).'.pdf');

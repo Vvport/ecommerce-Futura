@@ -19,6 +19,9 @@ Feito na mesma linha do e-commerce da empresa: **PHP (Laravel)** no servidor e *
 - **Histórico e relatórios** com filtros por cliente, loja, período e tipo de ocorrência, e **relatório em PDF** por cliente.
 - **Página da loja** com status em tempo real, verificação do domínio na hora, linha do tempo (online / instável / offline), gráfico, SSL, logs de cada verificação e incidentes.
 - **Perfis** Administrador e Suporte técnico, com registro de ações (auditoria).
+- **Velocidade da loja (nota do Google)**: uma vez por dia o Monitorly pede ao Google PageSpeed Insights a nota de 0 a 100 de cada loja, no celular e no computador.
+  Mostra na página da loja a nota, os tempos principais, o que melhorar (do mais importante para o menos, já em português) e o gráfico da nota nos últimos 90 dias.
+  A nota do celular aparece na lista de lojas e o relatório PDF do cliente ganha a seção "Velocidade das lojas". Veja [Velocidade da loja](#velocidade-da-loja-google-pagespeed).
 
 ### Como ele decide o status
 
@@ -67,13 +70,14 @@ git pull && docker compose up -d --build   # atualizar para uma versão nova
 docker compose exec db pg_dump -U monitorly monitorly > backup.sql   # backup do banco
 ```
 
-São 5 serviços:
+São 6 serviços:
 
 | Serviço | O que faz |
 | --- | --- |
 | `db` | PostgreSQL (dados e também a fila de verificações) |
 | `api` | Laravel com php-fpm (a API do painel) |
 | `worker` | faz as verificações dos sites (2 por padrão, mude em `WORKER_REPLICAS`) |
+| `pagespeed` | mede a velocidade das lojas no Google PageSpeed (uma vez por dia) |
 | `scheduler` | a cada poucos segundos coloca na fila as lojas que precisam ser verificadas, envia os alertas, sincroniza os clientes e apaga dados antigos |
 | `web` | nginx: mostra o painel (Vue) e encaminha `/api` para o Laravel |
 
@@ -90,6 +94,24 @@ O painel sobe em HTTP na porta 8080. Para usar com domínio e HTTPS, coloque na 
 
 Depois de mudar o `.env`, rode `docker compose up -d`. Em **Configurações** tem um botão para mandar mensagem de teste.
 Quem recebe cada tipo de alerta por e-mail é escolhido em **Funcionários**.
+
+### Velocidade da loja (Google PageSpeed)
+
+Precisa de uma chave grátis do Google (sem ela o Google recusa quase todas as análises):
+
+1. Entre em <https://developers.google.com/speed/docs/insights/v5/get-started> e clique em **Get a Key** (ou no Google Cloud: *APIs e serviços → Ativar "PageSpeed Insights API" → Credenciais → Criar chave de API*).
+2. Cole a chave em `PAGESPEED_API_KEY` no `.env` e rode `docker compose up -d`.
+
+A cota grátis é de 25.000 análises por dia. Cada loja usa 2 por dia (celular e computador), então dá para mais de 10.000 lojas.
+
+- Roda todo dia no horário de `PAGESPEED_TIME` (padrão `04:00`). Também tem o botão **Analisar agora** na página da loja.
+- Quem acessa a loja é o Google, não o servidor da empresa. Por isso a loja precisa estar aberta na internet.
+- As análises rodam no serviço `pagespeed`, separado do `worker`, porque cada uma demora até 1 minuto e não pode atrasar as verificações de "está no ar".
+- O histórico fica guardado por `PAGESPEED_RETENTION_DAYS` dias (padrão 365).
+
+**Como ler a nota:** 90 a 100 é boa (verde), 50 a 89 precisa melhorar (amarelo), 0 a 49 é ruim (vermelho).
+A nota do celular quase sempre é menor, porque o Google simula um celular comum com internet lenta. É a que mais importa para o Google.
+A nota muda um pouco de uma análise para outra (5 pontos para cima ou para baixo é normal). Olhe a tendência no gráfico.
 
 ## Ligar no sistema interno
 
@@ -157,6 +179,7 @@ cp .env.example .env && php artisan key:generate
 php artisan monitorly:setup          # cria tabelas, admin, clientes fictícios e histórico de demonstração
 php artisan serve --port=8000        # API em http://localhost:8000
 php artisan queue:work               # em outro terminal: faz as verificações
+php artisan queue:work --queue=pagespeed   # em outro terminal: nota de velocidade (precisa de PAGESPEED_API_KEY)
 php artisan schedule:work            # em outro terminal: agendador
 php artisan test                     # testes (usa o banco monitorly_test)
 
@@ -172,6 +195,7 @@ backend/                       Laravel
   app/Monitor/                 verificação HTTP, SSL, domínio, regras de status, proteção SSRF
   app/Jobs/CheckStore.php      tarefa da fila: verifica uma loja
   app/Console/Commands/        agendador: enfileirar verificações, enviar alertas, sincronizar, limpar
+  app/PageSpeed/               nota de velocidade (Google PageSpeed Insights)
   app/Alerts/                  fila e envio de alertas (e-mail e Discord)
   app/Clients/ClientSource.php PONTO DE INTEGRAÇÃO com o sistema interno
   app/Http/Controllers/        API do painel

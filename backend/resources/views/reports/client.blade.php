@@ -31,6 +31,12 @@
   table.t th { background: #1e293b; color: #fff; text-align: left; padding: 5px; font-size: 8px; }
   table.t td { padding: 5px; border-bottom: 0.5px solid #e2e8f0; vertical-align: top; }
   .url { color: #64748b; font-size: 7.5px; }
+  .score { display: inline-block; min-width: 26px; text-align: center; border-radius: 9px; padding: 2px 6px; font-weight: bold; font-size: 10px; }
+  .good { background: #dcfce7; color: #166534; }
+  .average { background: #fef3c7; color: #92400e; }
+  .poor { background: #fee2e2; color: #991b1b; }
+  .tips { margin: 0; padding-left: 11px; }
+  .tips li { margin-bottom: 2px; }
   .foot { margin-top: 14px; color: #64748b; font-size: 7px; }
 </style>
 </head>
@@ -68,6 +74,38 @@
       <tr><td colspan="7">Nenhum registro no período</td></tr>
     @endforelse
   </table>
+
+  @php $withSpeed = array_filter($r['stores'], fn ($s) => isset($speed[$s->store_id])); @endphp
+  @if ($withSpeed)
+    <h3>Velocidade das lojas (nota do Google)</h3>
+    <table class="t">
+      <tr><th style="width:28%">Loja</th><th>Celular</th><th>Computador</th><th style="width:50%">O que melhorar primeiro</th></tr>
+      @foreach ($withSpeed as $s)
+        @php
+          $m = $speed[$s->store_id]['mobile'] ?? null;
+          $d = $speed[$s->store_id]['desktop'] ?? null;
+          $tips = array_slice(($m ?? $d)->suggestions ?? [], 0, 3);
+        @endphp
+        <tr>
+          <td>{{ $s->store_name }}<br><span class="url">medido em {{ $day(($m ?? $d)->checked_at) }}</span></td>
+          <td>@if ($m)<span class="score {{ $m->level }}">{{ $m->score }}</span>@else - @endif</td>
+          <td>@if ($d)<span class="score {{ $d->level }}">{{ $d->score }}</span>@else - @endif</td>
+          <td>
+            @if ($tips)
+              <ul class="tips">
+                @foreach ($tips as $tip)
+                  <li>{{ $tip['title'] }}@if (!empty($tip['savings_ms'])) <span class="url">(economiza ~{{ number_format($tip['savings_ms'] / 1000, 1, ',', '.') }} s)</span>@endif</li>
+                @endforeach
+              </ul>
+            @else
+              Nada importante para corrigir.
+            @endif
+          </td>
+        </tr>
+      @endforeach
+    </table>
+    <div class="muted" style="margin-top:4px">Nota de 0 a 100 do Google PageSpeed Insights: <b>90 a 100</b> boa, <b>50 a 89</b> precisa melhorar, <b>0 a 49</b> ruim. A nota do celular costuma ser menor, porque o Google simula um celular comum com internet 4G lenta.</div>
+  @endif
 
   <h3>Resumo dos incidentes ({{ count($r['incidents']) }})</h3>
   <table class="t">

@@ -14,6 +14,8 @@ import { useAuth } from '../lib/auth'
 import { fmtMs, fmtPct, timeAgo } from '../lib/format'
 import { usePoll } from '../lib/usePoll'
 
+const speedTone = (v?: number | null) => (v == null ? 'text-muted' : v >= 90 ? 'text-green-300' : v >= 50 ? 'text-yellow-300' : 'text-red-300')
+
 const FILTERS = [
   { value: '', label: 'Todas' },
   { value: 'offline', label: 'Offline' },
@@ -47,9 +49,9 @@ const { data, loading } = usePoll(() => api.get<Store[]>(`/stores${qs({ status: 
   <Card body-class="overflow-x-auto">
     <Spinner v-if="loading && !data" />
     <Empty v-else-if="!data?.length">Nenhuma loja encontrada.</Empty>
-    <table v-else class="w-full min-w-[820px]">
+    <table v-else class="w-full min-w-[900px]">
       <thead class="border-b border-line">
-        <tr><th class="th">Status</th><th class="th">Loja</th><th class="th">Cliente</th><th class="th text-right">Resposta</th><th class="th text-right">Uptime 24h</th><th class="th">Última verificação</th><th class="th">Intervalo</th></tr>
+        <tr><th class="th">Status</th><th class="th">Loja</th><th class="th">Cliente</th><th class="th text-right">Resposta</th><th class="th text-right">Uptime 24h</th><th class="th text-right" title="Nota do Google no celular (0 a 100)">Velocidade</th><th class="th">Última verificação</th><th class="th">Intervalo</th></tr>
       </thead>
       <tbody class="divide-y divide-line">
         <tr v-for="s in data" :key="s.id" class="transition hover:bg-white/[0.02]" :class="!s.active ? 'opacity-50' : ''">
@@ -62,6 +64,7 @@ const { data, loading } = usePoll(() => api.get<Store[]>(`/stores${qs({ status: 
           <td class="td"><RouterLink :to="`/clientes/${s.client_id}`" class="text-slate-300 hover:text-blue-300">{{ s.client_name }}</RouterLink></td>
           <td class="td text-right tabular-nums">{{ fmtMs(s.last_response_ms) }}</td>
           <td class="td text-right tabular-nums">{{ fmtPct(s.uptime_24h) }}</td>
+          <td class="td text-right tabular-nums" title="Nota do Google no celular"><span :class="speedTone(s.pagespeed_mobile)">{{ s.pagespeed_mobile ?? '—' }}</span></td>
           <td class="td text-muted">{{ s.active ? timeAgo(s.last_check_at) : 'pausado' }}</td>
           <td class="td text-muted">{{ s.interval_minutes }} min</td>
         </tr>

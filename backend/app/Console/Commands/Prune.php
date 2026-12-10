@@ -16,6 +16,7 @@ class Prune extends Command
         $days = config('monitorly.check_retention_days');
         DB::delete('DELETE FROM checks WHERE checked_at < now() - make_interval(days => ?)', [$days]);
         DB::delete('DELETE FROM events WHERE created_at < now() - make_interval(days => ?)', [$days]);
+        DB::delete('DELETE FROM pagespeed_results WHERE checked_at < now() - make_interval(days => ?)', [config('monitorly.pagespeed_retention_days')]);
         DB::delete("DELETE FROM alerts WHERE created_at < now() - interval '30 days'");
 
         return self::SUCCESS;

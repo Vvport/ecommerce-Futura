@@ -20,6 +20,12 @@ return [
     // NUNCA ligar sem necessidade: libera acesso a IPs internos (desliga a proteção contra SSRF)
     'allow_private_targets' => (bool) env('ALLOW_PRIVATE_TARGETS', false),
 
+    // Nota de velocidade (Google PageSpeed Insights). Sem chave o Google bloqueia quase tudo.
+    // Chave grátis: https://developers.google.com/speed/docs/insights/v5/get-started
+    'pagespeed_api_key' => env('PAGESPEED_API_KEY'),
+    'pagespeed_time' => env('PAGESPEED_TIME', '04:00'),          // horário da análise diária (fuso do servidor)
+    'pagespeed_retention_days' => (int) env('PAGESPEED_RETENTION_DAYS', 365),
+
     // Alertas
     'discord_webhook_url' => env('DISCORD_WEBHOOK_URL'),
     'public_url' => rtrim(env('PUBLIC_URL', 'http://localhost:8080'), '/'),
